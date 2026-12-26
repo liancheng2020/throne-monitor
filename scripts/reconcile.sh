@@ -64,7 +64,6 @@ reconcile_one_db() {
     local pass_args=("$@")
 
     echo "==> Reconciling ThroneMonitorAudit against independent sqlite3 read-only queries"
-    echo "    DB: $target_db"
     echo ""
 
     local audit_rc=0
@@ -81,7 +80,7 @@ reconcile_one_db() {
         return 1
     fi
 
-    echo "$audit_out" | grep -E '^(HEALTH:|PROXY:|THRONE:|ACTIVE_NICS:|AUDIT_SUMMARY|AUDIT_STATUS:)' || true
+    echo "$audit_out" | grep -E '^(HEALTH:|AUDIT_SUMMARY|AUDIT_STATUS:)' || true
     echo ""
 
     # 1. Independently verify node classification rules against sqlite3.
@@ -339,6 +338,10 @@ SQL
         done
     done
     output="$("$AUDIT_BIN" --db "$syn_db" --mode all --window 'check=1791680400..1791680460:minute')"
+    if grep -Eq '^(PROXY:|THRONE:|ACTIVE_NICS:|PROFILE\|[^|]+\|[^|]+|PROFILE\|[^|]+\|\|[^|]+)' <<< "$output"; then
+        echo "ERROR: Private diagnostics present in default output" >&2
+        return 1
+    fi
     if ! awk -F'|' '$1 == "WINDOW" && $2 == "check" && $3 == "custom" && $10 == 10003 && $19 == 1995 {ok=1} END {exit !ok}' <<< "$output"; then
         echo "ERROR: Incorrect custom window or whitespace classification" >&2
         return 1

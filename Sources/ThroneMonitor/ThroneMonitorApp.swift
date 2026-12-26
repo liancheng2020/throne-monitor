@@ -9,7 +9,7 @@ struct ThroneMonitorApp: App {
     @Environment(\.openWindow) private var openWindow
 
     init() {
-        let vm = MonitorViewModel()
+        let vm = CommandLine.arguments.contains("--demo") ? MonitorViewModel.demo() : MonitorViewModel()
         _viewModel = State(initialValue: vm)
         AppDelegate.sharedViewModel = vm
     }
@@ -31,6 +31,7 @@ struct ThroneMonitorApp: App {
             )
         } label: {
             HStack(spacing: 4) {
+                if viewModel.isDemo { Text("演示") }
                 Image(systemName: "arrow.up.arrow.down")
                 Text(viewModel.menuBarLabelText)
                     .monospacedDigit()
@@ -96,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        if args.contains("--open-analytics") {
+        if args.contains("--open-analytics") || (viewModel.isDemo && !args.contains("--open-quick-panel") && !args.contains("--open-settings")) {
             presentHostedWindow(
                 title: "Throne Monitor 统计详情",
                 size: NSSize(width: 1020, height: 740),
@@ -112,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if args.contains("--open-quick-panel") {
             presentHostedWindow(
                 title: "Throne Monitor 快捷面板",
-                size: NSSize(width: 356, height: 560),
+                size: NSSize(width: 356, height: 650),
                 rootView: QuickPanelView(
                     viewModel: viewModel,
                     onOpenAnalytics: { [weak self] preset in
@@ -151,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func presentHostedWindow<Content: View>(title: String, size: NSSize, rootView: Content) {
         let controller = NSHostingController(rootView: rootView)
         let window = NSWindow(contentViewController: controller)
-        window.title = title
+        window.title = Self.sharedViewModel?.isDemo == true ? "\(title) · 演示数据" : title
         window.setContentSize(size)
         window.center()
         window.isReleasedWhenClosed = false

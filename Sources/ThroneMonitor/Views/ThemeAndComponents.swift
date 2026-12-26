@@ -3,12 +3,48 @@ import AppKit
 import ThroneMonitorCore
 
 enum TrafficTheme {
-    static let uploadColor = Color.orange
-    static let downloadColor = Color.blue
-    static let totalAccent = Color.accentColor
+    static let uploadColor = adaptive(light: (0.42, 0.29, 0.74), dark: (0.76, 0.67, 1))
+    static let downloadColor = adaptive(light: (0.01, 0.43, 0.38), dark: (0.30, 0.87, 0.75))
+    static let totalAccent = Color.primary
+
+    private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
+        })
+    }
 
     static let cardBackground = Color(nsColor: .controlBackgroundColor)
     static let subtleBorder = Color(nsColor: .separatorColor).opacity(0.6)
+}
+
+struct MonitorStatus: View {
+    let viewModel: MonitorViewModel
+
+    private var throneTooltip: String {
+        let status = viewModel.throneStatus
+        var lines = [status.statusText]
+        if let pid = status.guiPid { lines.append("Throne PID: \(pid)") }
+        if let pid = status.corePid { lines.append("ThroneCore PID: \(pid)") }
+        lines.append(status.realtimeAPINote)
+        return lines.joined(separator: "\n")
+    }
+
+    var body: some View {
+        if viewModel.isDemo {
+            Label("演示数据", systemImage: "play.rectangle")
+                .font(.callout.weight(.medium))
+                .foregroundStyle(TrafficTheme.downloadColor)
+                .help("模拟数据，不读取本机流量和代理状态")
+        } else {
+            StatusPill(title: viewModel.throneStatus.statusText, symbol: "bolt.shield",
+                       isPositive: viewModel.throneStatus.isRunning,
+                       tooltip: throneTooltip)
+            StatusPill(title: viewModel.systemProxyStatus.isAnyEnabled ? "系统代理开启" : "系统代理关闭",
+                       symbol: "globe", isPositive: viewModel.systemProxyStatus.isAnyEnabled,
+                       tooltip: viewModel.systemProxyStatus.endpointSummary)
+        }
+    }
 }
 
 struct StatusPill: View {
@@ -52,10 +88,21 @@ struct AppIconView: View {
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
         } else {
-            Image(systemName: "app.dashed")
+            Image(systemName: placeholder)
                 .font(.system(size: size * 0.72))
                 .foregroundStyle(.secondary)
                 .frame(width: size, height: size)
+        }
+    }
+
+    private var placeholder: String {
+        switch processName {
+        case "Demo Browser": "globe"
+        case "Demo Mail": "envelope"
+        case "Demo Drive": "externaldrive"
+        case "Demo Studio": "slider.horizontal.3"
+        case "Demo Music": "music.note"
+        default: "app.dashed"
         }
     }
 }

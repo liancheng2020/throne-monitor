@@ -12,7 +12,7 @@ struct QuickPanelView: View {
         VStack(alignment: .leading, spacing: 10) {
             headerSection
 
-            if !viewModel.throneStatus.isRunning {
+            if !viewModel.isDemo && !viewModel.throneStatus.isRunning {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle.fill")
                         .foregroundStyle(.orange)
@@ -67,9 +67,9 @@ struct QuickPanelView: View {
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: "network.badge.shield.half.filled")
+                Image(systemName: "arrow.up.arrow.down")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(TrafficTheme.totalAccent)
+                    .foregroundStyle(TrafficTheme.downloadColor)
                 Text("Throne Monitor")
                     .font(.system(size: 13.5, weight: .semibold))
                 Spacer()
@@ -89,29 +89,10 @@ struct QuickPanelView: View {
             }
 
             HStack(spacing: 6) {
-                StatusPill(
-                    title: viewModel.throneStatus.statusText,
-                    symbol: "bolt.shield",
-                    isPositive: viewModel.throneStatus.isRunning,
-                    tooltip: throneTooltip
-                )
-                StatusPill(
-                    title: viewModel.systemProxyStatus.isAnyEnabled ? "系统代理已开启" : "系统代理未开启",
-                    symbol: "globe",
-                    isPositive: viewModel.systemProxyStatus.isAnyEnabled,
-                    tooltip: viewModel.systemProxyStatus.endpointSummary
-                )
+                MonitorStatus(viewModel: viewModel)
                 Spacer(minLength: 0)
             }
         }
-    }
-
-    private var throneTooltip: String {
-        var lines = [viewModel.throneStatus.statusText]
-        if let guiPid = viewModel.throneStatus.guiPid { lines.append("Throne PID: \(guiPid)") }
-        if let corePid = viewModel.throneStatus.corePid { lines.append("ThroneCore PID: \(corePid)") }
-        lines.append(viewModel.throneStatus.realtimeAPINote)
-        return lines.joined(separator: "\n")
     }
 
     // MARK: - Real-time Speed (System NIC)
@@ -119,7 +100,7 @@ struct QuickPanelView: View {
     private var realtimeSpeedSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("全机实时网速")
+                Text(viewModel.isDemo ? "模拟网速" : "全机实时网速")
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                 if !viewModel.currentSpeed.activeInterfaces.isEmpty {
@@ -131,7 +112,7 @@ struct QuickPanelView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("物理网卡 · 非代理单独速率")
+                Text(viewModel.isDemo ? "离线样例 · 非真实网速" : "物理网卡 · 非代理单独速率")
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
             }
@@ -287,7 +268,7 @@ struct QuickPanelView: View {
                             series: .value("类型", "上传")
                         )
                         .foregroundStyle(TrafficTheme.uploadColor)
-                        .lineStyle(StrokeStyle(lineWidth: 1.5))
+                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         .interpolationMethod(.monotone)
                     }
                 }

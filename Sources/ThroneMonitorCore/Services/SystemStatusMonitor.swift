@@ -78,7 +78,7 @@ public enum ThroneProcessDetector {
                         var pathBuf = [CChar](repeating: 0, count: 4096)
                         let len = proc_pidpath(pid, &pathBuf, UInt32(pathBuf.count))
                         if len > 0 {
-                            let fullPath = String(cString: pathBuf)
+                            let fullPath = pathBuf.withUnsafeBytes { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
                             if fullPath.hasSuffix("/Throne") {
                                 guiPid = pid
                             } else if fullPath.hasSuffix("/ThroneCore") {

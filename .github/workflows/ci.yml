@@ -1,0 +1,29 @@
+name: macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: swift --version
+      - name: Unit tests
+        run: swift test
+      - name: Offline reconciliation
+        run: bash scripts/reconcile.sh --synthetic
+      - name: Build and verify local app
+        run: |
+          bash scripts/build-app.sh
+          codesign --verify --strict build/ThroneMonitor.app
+          cmp LICENSE build/ThroneMonitor.app/Contents/Resources/LICENSE

@@ -42,6 +42,50 @@ final class ThroneMonitorTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    @MainActor
+    func testDemoIsIsolatedFromSystemAndSettings() async throws {
+        let vm = MonitorViewModel.demo(calendar: makeUTC8Calendar())
+        defer { vm.stop() }
+        XCTAssertTrue(vm.isDemo)
+        vm.applyDatabasePath("/never-read-this.db")
+        vm.updateLaunchAtLogin(true)
+        vm.settings.unitMode = .autoBinary
+        XCTAssertEqual(vm.activeDatabasePath, ":memory:")
+        XCTAssertFalse(vm.settings.launchAtLogin)
+        XCTAssertEqual(vm.systemProxyStatus, .disabled)
+        XCTAssertEqual(vm.throneStatus, .notRunning)
+        XCTAssertEqual(vm.speedHistory.count, 60)
+        XCTAssertTrue(vm.currentSpeed.activeInterfaces.isEmpty)
+        await vm.runStatsPollCycle()
+        let summary = try XCTUnwrap(vm.quickSummary)
+        XCTAssertEqual(summary.sourcePath, ":memory:")
+        XCTAssertGreaterThan(summary.today.total, 0)
+        XCTAssertEqual(summary.todayTopApps.count, 5)
+        XCTAssertTrue(summary.todayTopApps.allSatisfy { $0.lastPath == nil && $0.processName.hasPrefix("Demo ") })
+        let next = MonitorViewModel.demo()
+        defer { next.stop() }
+        XCTAssertEqual(next.settings.unitMode, .autoDecimal)
+    }
+
+    func testDemoAggregationsCannotSwitchToFile() async throws {
+        let cal = makeUTC8Calendar()
+        let now = try XCTUnwrap(cal.date(from: DateComponents(year: 2026, month: 6, day: 12, hour: 16, minute: 30)))
+        let repo = ThroneStatsRepository(demoAt: now)
+        let missing = tempDir.appendingPathComponent("never-created.db").path
+        await repo.updateDatabasePath(missing)
+        let summary = try await repo.fetchQuickSummary(now: now, calendar: cal)
+        let window = TimeWindow.make(preset: .last7Days, now: now, calendar: cal)
+        let report = try await repo.fetchAnalyticsReport(window: window, requestedGranularity: .day,
+                                                        now: now, calendar: cal, databasePath: missing)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missing))
+        XCTAssertEqual(report.sourcePath, ":memory:")
+        XCTAssertEqual(summary.last7Days, report.totals)
+        XCTAssertEqual(report.nodes.count, 4)
+        XCTAssertGreaterThan(report.directTotals.total, 0)
+        XCTAssertEqual(report.nodes.reduce(Int64(0)) { $0 + $1.total }, report.totals.total)
+        XCTAssertEqual(report.series.reduce(Int64(0)) { $0 + $1.total }, report.totals.total)
+    }
+
     // MARK: - SQLite Test Fixture Helper
 
     private func createFixtureDB(named filename: String = "throne_stats.db", walMode: Bool = true, seedSQL: String = "") throws -> URL {

@@ -40,6 +40,7 @@ public struct MonitorDiagnostics: Equatable, Sendable {
 @Observable
 public final class MonitorViewModel {
     public let settings: AppSettings
+    public var isDemo: Bool { repository.demoTime != nil }
     private let repository: ThroneStatsRepository
     private let speedMonitor: NetworkSpeedMonitor
     @ObservationIgnored private let nowProvider: @Sendable () -> Date
@@ -112,6 +113,13 @@ public final class MonitorViewModel {
     @ObservationIgnored private var lastTodayFingerprint: DatabaseFileFingerprint? = nil
     @ObservationIgnored private var diagnostics = MonitorDiagnostics()
 
+    public static func demo(calendar: Calendar = .current, date: Date = Date()) -> MonitorViewModel {
+        let time = calendar.date(bySettingHour: 16, minute: 30, second: 0, of: date) ?? date
+        return MonitorViewModel(settings: AppSettings(defaults: nil),
+                                repository: ThroneStatsRepository(demoAt: time),
+                                calendar: calendar, nowProvider: { time })
+    }
+
     public init(
         settings: AppSettings = AppSettings(),
         repository: ThroneStatsRepository? = nil,
@@ -125,6 +133,15 @@ public final class MonitorViewModel {
         self.calendar = calendar
         self.nowProvider = nowProvider
         self.lastObservedDay = calendar.startOfDay(for: nowProvider())
+        if let time = self.repository.demoTime {
+            internalSpeedBuffer = DemoData.speedHistory(at: time)
+            speedHistory = internalSpeedBuffer
+            if let sample = speedHistory.last { currentSpeed = sample }
+            customEndDate = calendar.startOfDay(for: time)
+            customStartDate = calendar.date(byAdding: .day, value: -6, to: customEndDate) ?? time
+            launchAtLoginStatus = .unavailable("演示模式")
+            return
+        }
         self.launchAtLoginStatus = LaunchAtLoginService.currentStatus()
         if case .enabled = launchAtLoginStatus {
             settings.launchAtLogin = true
@@ -139,7 +156,7 @@ public final class MonitorViewModel {
     // MARK: - Bound Derived State
 
     public var activeDatabasePath: String {
-        settings.expandedDatabasePath
+        isDemo ? DemoData.path : settings.expandedDatabasePath
     }
 
     public var currentAnalyticsQueryKey: AnalyticsQueryKey {
@@ -173,6 +190,7 @@ public final class MonitorViewModel {
         guard speedLoopTask == nil else { return }
         refreshSystemStatus()
         scheduleSummaryRefresh(includeAnalytics: false)
+        guard !isDemo else { return }
         startSpeedLoop()
         startStatsLoop()
     }
@@ -440,6 +458,7 @@ public final class MonitorViewModel {
     }
 
     public func applyDatabasePath(_ newPath: String) {
+        guard !isDemo else { return }
         settings.databasePath = newPath
         let targetPath = activeDatabasePath
 
@@ -585,6 +604,7 @@ public final class MonitorViewModel {
     }
 
     public func updateLaunchAtLogin(_ enabled: Bool) {
+        guard !isDemo else { return }
         launchAtLoginError = nil
         let result = LaunchAtLoginService.setEnabled(enabled)
         switch result {
@@ -811,6 +831,7 @@ public final class MonitorViewModel {
     }
 
     private func refreshSystemStatus() {
+        guard !isDemo else { return }
         Task.detached(priority: .utility) { [weak self] in
             let proxy = SystemProxyReader.readStatus()
             let throne = ThroneProcessDetector.detectStatus()

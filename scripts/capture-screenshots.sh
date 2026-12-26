@@ -5,19 +5,32 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_BIN="$ROOT_DIR/build/ThroneMonitor.app/Contents/MacOS/ThroneMonitor"
 OUT_DIR="$ROOT_DIR/docs/screenshots"
 
-if [[ ! -x "$APP_BIN" ]]; then
-    echo "ThroneMonitor.app not built yet. Run ./scripts/build-app.sh first." >&2
-    exit 1
-fi
+# Build current sources: a pre-demo binary could silently ignore --demo.
+bash "$ROOT_DIR/scripts/build-app.sh"
 
 mkdir -p "$OUT_DIR"
+tmp="$(mktemp -d)"
+pid=""
+stop_demo() {
+    if [[ -n "$pid" ]]; then
+        kill "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+        pid=""
+    fi
+}
+cleanup() {
+    stop_demo
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
 
 capture_one() {
     local out_file="$1"
     shift
-    "$APP_BIN" "$@" >/dev/null 2>&1 &
-    local pid=$!
-    sleep 3.5
+    "$APP_BIN" --demo "$@" &
+    pid=$!
+    sleep 2
 
     local wid
     wid=$(swift - "$pid" <<'SWIFT'
@@ -30,7 +43,9 @@ if let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String:
     for win in list {
         let ownerPid = (win[kCGWindowOwnerPID as String] as? Int32) ?? 0
         let layer = (win[kCGWindowLayer as String] as? Int) ?? -1
-        if ownerPid == targetPid && layer == 0, let bounds = win[kCGWindowBounds as String] as? [String: Any],
+        if ownerPid == targetPid && layer == 0,
+           let title = win[kCGWindowName as String] as? String, title.hasSuffix("· 演示数据"),
+           let bounds = win[kCGWindowBounds as String] as? [String: Any],
            let w = bounds["Width"] as? Double, let h = bounds["Height"] as? Double, w > 200 && h > 200,
            let num = win[kCGWindowNumber as String] as? Int {
             print(num)
@@ -42,15 +57,17 @@ exit(1)
 SWIFT
     ) || true
 
-    if [[ -n "$wid" ]]; then
-        screencapture -x -o -l "$wid" "$out_file"
+    if [[ "$wid" =~ ^[1-9][0-9]*$ ]] && kill -0 "$pid"; then
+        screencapture -x -o -l "$wid" "$tmp/shot.png"
+        test -s "$tmp/shot.png"
+        mv "$tmp/shot.png" "$out_file"
         echo "Captured: $out_file (window $wid)"
     else
-        echo "WARNING: Could not find on-screen window for $out_file (check Screen Recording permission)" >&2
+        echo "No verified demo window (check Screen Recording permission)" >&2
+        return 1
     fi
 
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
+    stop_demo
 }
 
 capture_one "$OUT_DIR/quick-panel-light.png" --appearance light --open-quick-panel

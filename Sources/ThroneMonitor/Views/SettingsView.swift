@@ -27,6 +27,10 @@ struct SettingsView: View {
             .controlSize(.large)
             .frame(width: 260)
             .padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .trailing) {
+                if viewModel.isDemo { MonitorStatus(viewModel: viewModel).padding(.trailing, 16) }
+            }
 
             Divider()
             switch selectedTab {
@@ -52,6 +56,7 @@ struct SettingsView: View {
                     get: { settings.launchAtLogin },
                     set: { viewModel.updateLaunchAtLogin($0) }
                 ))
+                .disabled(viewModel.isDemo)
                 HStack {
                     Text("登录项状态")
                         .foregroundStyle(.secondary)
@@ -116,96 +121,113 @@ struct SettingsView: View {
 
     private var databaseTab: some View {
         Form {
-            Section("Throne 统计数据库路径") {
-                VStack(alignment: .leading, spacing: 8) {
-                    TextField("数据库路径", text: $draftPath)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .onSubmit {
-                            viewModel.applyDatabasePath(draftPath)
-                        }
-
-                    HStack(spacing: 8) {
-                        Button("选择文件…") {
-                            chooseDatabaseFile()
-                        }
-                        Button("应用路径") {
-                            viewModel.applyDatabasePath(draftPath)
-                        }
-                        .disabled(draftPath == settings.databasePath)
-                        Button("恢复默认") {
-                            settings.resetDatabasePathToDefault()
-                            draftPath = settings.databasePath
-                            viewModel.applyDatabasePath(draftPath)
-                        }
-                        Spacer()
-                        Button {
-                            Task {
-                                if draftPath != settings.databasePath {
-                                    viewModel.applyDatabasePath(draftPath)
-                                } else {
-                                    await viewModel.testDatabaseConnection()
-                                }
-                            }
-                        } label: {
-                            if viewModel.isTestingConnection {
-                                ProgressView().controlSize(.mini)
-                            } else {
-                                Text("检测连接")
-                            }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .controlSize(.small)
+            if viewModel.isDemo {
+                Section("演示数据源") {
+                    Label("内存数据库 · 仅本次会话有效", systemImage: "memorychip")
                 }
+            } else {
+                databasePathSection
             }
 
-            Section("连接诊断结果") {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: viewModel.databaseHealth.isConnected ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(viewModel.databaseHealth.isConnected ? .green : .orange)
-                        .font(.system(size: 15))
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(viewModel.databaseHealth.shortLabel)
-                                .font(.system(size: 12.5, weight: .semibold))
-                            Spacer()
-                            if let testedAt = viewModel.lastConnectionTestAt {
-                                Text("检测于 \(DateFormatting.timeOnly.string(from: testedAt))")
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(.tertiary)
-                                    .monospacedDigit()
+            connectionSection
+            privacySection
+        }
+        .formStyle(.grouped)
+    }
+
+    private var databasePathSection: some View {
+        Section("Throne 统计数据库路径") {
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("数据库路径", text: $draftPath)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .onSubmit {
+                        viewModel.applyDatabasePath(draftPath)
+                    }
+
+                HStack(spacing: 8) {
+                    Button("选择文件…") {
+                        chooseDatabaseFile()
+                    }
+                    Button("应用路径") {
+                        viewModel.applyDatabasePath(draftPath)
+                    }
+                    .disabled(draftPath == settings.databasePath)
+                    Button("恢复默认") {
+                        settings.resetDatabasePathToDefault()
+                        draftPath = settings.databasePath
+                        viewModel.applyDatabasePath(draftPath)
+                    }
+                    Spacer()
+                    Button {
+                        Task {
+                            if draftPath != settings.databasePath {
+                                viewModel.applyDatabasePath(draftPath)
+                            } else {
+                                await viewModel.testDatabaseConnection()
                             }
                         }
-                        Text(viewModel.databaseHealth.detailMessage)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                    } label: {
+                        if viewModel.isTestingConnection {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Text("检测连接")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .controlSize(.small)
+            }
+        }
+    }
 
-                        if case .connected(let cov) = viewModel.databaseHealth,
-                           let earliest = cov.earliestTimestamp,
-                           let latest = cov.latestTimestamp {
-                            Text("覆盖时间：\(DateFormatting.dateTimeShort.string(from: earliest)) ~ \(DateFormatting.dateTimeShort.string(from: latest))")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
+    private var connectionSection: some View {
+        Section("连接诊断结果") {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: viewModel.databaseHealth.isConnected ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(viewModel.databaseHealth.isConnected ? .green : .orange)
+                    .font(.system(size: 15))
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(viewModel.databaseHealth.shortLabel)
+                            .font(.system(size: 12.5, weight: .semibold))
+                        Spacer()
+                        if let testedAt = viewModel.lastConnectionTestAt {
+                            Text("检测于 \(DateFormatting.timeOnly.string(from: testedAt))")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(.tertiary)
                                 .monospacedDigit()
                         }
                     }
-                }
-                .padding(.vertical, 2)
-            }
+                    Text(viewModel.databaseHealth.detailMessage)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-            Section("只读与隐私说明") {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("仅以 SQLite 只读事务（mode=ro / query_only=ON）访问，兼容 WAL，绝不修改或锁定源库", systemImage: "lock.doc")
-                    Label("代理总量与趋势仅统计代理节点（已排除 Direct 直连记录），应用排行保持独立维度", systemImage: "line.3.horizontal.decrease.circle")
-                    Label("不读取订阅密钥或节点服务器地址，不抓包、不修改系统代理、不上传任何数据", systemImage: "hand.raised.shield")
+                    if case .connected(let cov) = viewModel.databaseHealth,
+                       let earliest = cov.earliestTimestamp,
+                       let latest = cov.latestTimestamp {
+                        Text("覆盖时间：\(DateFormatting.dateTimeShort.string(from: earliest)) ~ \(DateFormatting.dateTimeShort.string(from: latest))")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
                 }
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
             }
+            .padding(.vertical, 2)
         }
-        .formStyle(.grouped)
+    }
+
+    private var privacySection: some View {
+        Section("只读与隐私说明") {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("以 SQLite 只读事务访问，兼容 WAL，不修改源库内容", systemImage: "lock.doc")
+                Label("代理总量与趋势仅统计代理节点（已排除 Direct 直连记录），应用排行保持独立维度", systemImage: "line.3.horizontal.decrease.circle")
+                Label("不读取订阅密钥或节点服务器地址，不抓包、不修改系统代理、不上传任何数据", systemImage: "hand.raised.shield")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+        }
     }
 
     private func chooseDatabaseFile() {

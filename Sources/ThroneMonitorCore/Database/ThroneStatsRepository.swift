@@ -81,6 +81,7 @@ public actor ThroneStatsRepository {
     ]
 
     private var databasePath: String
+    nonisolated let demoTime: Date?
     private let beforeQueryHook: (@Sendable (String) async -> Void)?
 
     public init(
@@ -88,10 +89,18 @@ public actor ThroneStatsRepository {
         beforeQueryHook: (@Sendable (String) async -> Void)? = nil
     ) {
         self.databasePath = Self.normalizePath(databasePath)
+        self.demoTime = nil
         self.beforeQueryHook = beforeQueryHook
     }
 
+    init(demoAt time: Date) {
+        databasePath = DemoData.path
+        demoTime = time
+        beforeQueryHook = nil
+    }
+
     public func updateDatabasePath(_ newPath: String) {
+        guard demoTime == nil else { return }
         self.databasePath = Self.normalizePath(newPath)
     }
 
@@ -137,6 +146,7 @@ public actor ThroneStatsRepository {
     }
 
     private func resolvedPath(_ overridePath: String?) -> String {
+        if demoTime != nil { return DemoData.path }
         if let overridePath {
             return Self.normalizePath(overridePath)
         }
@@ -386,6 +396,19 @@ public actor ThroneStatsRepository {
     // MARK: - Read-Only Snapshot Connection
 
     private func withReadOnlySnapshot<T>(at path: String, _ body: (OpaquePointer) throws -> T) throws -> T {
+        if let demoTime {
+            // Never pass a caller-supplied path to a writable SQLite handle.
+            var memory: OpaquePointer?
+            let rc = sqlite3_open(":memory:", &memory)
+            defer { sqlite3_close_v2(memory) }
+            guard rc == SQLITE_OK, let memory else {
+                throw RepositoryError.sqliteFailure(code: rc, message: "无法创建演示数据")
+            }
+            try execSimple(db: memory, sql: DemoData.seedSQL(at: demoTime))
+            try execSimple(db: memory, sql: "PRAGMA query_only = ON;")
+            return try body(memory)
+        }
+
         let fm = FileManager.default
 
         guard fm.fileExists(atPath: path) else {

@@ -17,18 +17,18 @@ public final class AppSettings {
     public static let speedIntervalOptions: [Double] = [0.5, 1.0, 2.0, 3.0]
     public static let statsIntervalOptions: [Double] = [15.0, 30.0, 60.0]
 
-    private let defaults: UserDefaults
+    private let defaults: UserDefaults?
 
     public var launchAtLogin: Bool {
-        didSet { defaults.set(launchAtLogin, forKey: Keys.launchAtLogin) }
+        didSet { defaults?.set(launchAtLogin, forKey: Keys.launchAtLogin) }
     }
 
     public var showTodayUsageInMenuBar: Bool {
-        didSet { defaults.set(showTodayUsageInMenuBar, forKey: Keys.showTodayUsageInMenuBar) }
+        didSet { defaults?.set(showTodayUsageInMenuBar, forKey: Keys.showTodayUsageInMenuBar) }
     }
 
     public var compactMenuBar: Bool {
-        didSet { defaults.set(compactMenuBar, forKey: Keys.compactMenuBar) }
+        didSet { defaults?.set(compactMenuBar, forKey: Keys.compactMenuBar) }
     }
 
     public var speedRefreshInterval: Double {
@@ -38,7 +38,7 @@ public final class AppSettings {
                 speedRefreshInterval = clamped
                 return
             }
-            defaults.set(clamped, forKey: Keys.speedRefreshInterval)
+            defaults?.set(clamped, forKey: Keys.speedRefreshInterval)
         }
     }
 
@@ -49,20 +49,30 @@ public final class AppSettings {
                 statsRefreshInterval = clamped
                 return
             }
-            defaults.set(clamped, forKey: Keys.statsRefreshInterval)
+            defaults?.set(clamped, forKey: Keys.statsRefreshInterval)
         }
     }
 
     public var unitMode: ByteUnitMode {
-        didSet { defaults.set(unitMode.rawValue, forKey: Keys.unitMode) }
+        didSet { defaults?.set(unitMode.rawValue, forKey: Keys.unitMode) }
     }
 
     public var databasePath: String {
-        didSet { defaults.set(databasePath, forKey: Keys.databasePath) }
+        didSet { defaults?.set(databasePath, forKey: Keys.databasePath) }
     }
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults? = .standard) {
         self.defaults = defaults
+        guard let defaults else {
+            launchAtLogin = false
+            showTodayUsageInMenuBar = true
+            compactMenuBar = false
+            speedRefreshInterval = 1
+            statsRefreshInterval = 30
+            unitMode = .autoDecimal
+            databasePath = DemoData.path
+            return
+        }
 
         self.launchAtLogin = defaults.object(forKey: Keys.launchAtLogin) as? Bool ?? false
         self.showTodayUsageInMenuBar = defaults.object(forKey: Keys.showTodayUsageInMenuBar) as? Bool ?? true

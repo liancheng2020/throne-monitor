@@ -5,8 +5,8 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="ThroneMonitor"
 DISPLAY_NAME="Throne Monitor"
 BUNDLE_ID="com.local.thronemonitor"
-VERSION="0.1.1"
-BUILD_NUMBER="2"
+VERSION="0.1.2"
+BUILD_NUMBER="3"
 
 cd "$ROOT_DIR"
 
@@ -69,8 +69,8 @@ for (name, px) in sizes {
     let card = rect.insetBy(dx: inset, dy: inset)
     let radius = card.width * 0.22
     let path = NSBezierPath(roundedRect: card, xRadius: radius, yRadius: radius)
-    let grad = NSGradient(starting: NSColor(calibratedRed: 0.11, green: 0.38, blue: 0.86, alpha: 1.0),
-                          ending: NSColor(calibratedRed: 0.07, green: 0.19, blue: 0.45, alpha: 1.0))!
+    let grad = NSGradient(starting: NSColor(srgbRed: 0.18, green: 0.22, blue: 0.26, alpha: 1),
+                          ending: NSColor(srgbRed: 0.07, green: 0.08, blue: 0.12, alpha: 1))!
     grad.draw(in: path, angle: -90)
 
     // Draw crisp upload/download arrows
@@ -91,10 +91,8 @@ for (name, px) in sizes {
         color.setStroke()
         p.stroke()
     }
-    // Upload (orange, left, pointing up)
-    drawArrow(s * 0.37, s * 0.28, s * 0.72, NSColor(calibratedRed: 1.0, green: 0.62, blue: 0.16, alpha: 1.0))
-    // Download (cyan/white, right, pointing down)
-    drawArrow(s * 0.63, s * 0.72, s * 0.28, NSColor(calibratedRed: 0.42, green: 0.85, blue: 1.0, alpha: 1.0))
+    drawArrow(s * 0.37, s * 0.28, s * 0.72, NSColor(srgbRed: 0.76, green: 0.67, blue: 1, alpha: 1))
+    drawArrow(s * 0.63, s * 0.72, s * 0.28, NSColor(srgbRed: 0.30, green: 0.87, blue: 0.75, alpha: 1))
 
     NSGraphicsContext.restoreGraphicsState()
     if let data = rep.representation(using: .png, properties: [:]) {
@@ -104,6 +102,7 @@ for (name, px) in sizes {
 SWIFT
 
 iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
+cp "$ROOT_DIR/LICENSE" "$RESOURCES_DIR/LICENSE"
 rm -rf "$ICONSET_DIR"
 
 cat > "$CONTENTS_DIR/Info.plist" <<PLIST

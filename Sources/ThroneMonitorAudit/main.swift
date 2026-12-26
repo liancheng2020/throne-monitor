@@ -18,6 +18,7 @@ struct ThroneMonitorAuditCLI {
         }
 
         var dbPath = ThroneStatsRepository.defaultDatabasePath
+        var diagnostics = false
         var explicitMode: AuditMode? = nil
         var fromRaw: String? = nil
         var toRaw: String? = nil
@@ -28,6 +29,9 @@ struct ThroneMonitorAuditCLI {
         while i < args.count {
             let arg = args[i]
             switch arg {
+            case "--diagnostics":
+                diagnostics = true
+                i += 1
             case "--db":
                 guard i + 1 < args.count else { failUsage("Missing value for --db") }
                 dbPath = args[i + 1]
@@ -119,7 +123,9 @@ struct ThroneMonitorAuditCLI {
                     fputs("ERROR: Profile classification mismatch for id \(p.profileId)\n", stderr)
                     exit(1)
                 }
-                print("PROFILE|\(p.profileId)|\(sanitizeField(p.name))|\(sanitizeField(p.type))|\(p.classification.rawValue)")
+                let name = diagnostics ? sanitizeField(p.name) : ""
+                let type = diagnostics ? sanitizeField(p.type) : ""
+                print("PROFILE|\(p.profileId)|\(name)|\(type)|\(p.classification.rawValue)")
             }
         } catch {
             fputs("ERROR: Failed to fetch profile classifications: \(error)\n", stderr)
@@ -196,13 +202,14 @@ struct ThroneMonitorAuditCLI {
             }
         }
 
-        let proxy = SystemProxyReader.readStatus()
-        let throne = ThroneProcessDetector.detectStatus()
-        let netReader = SystemNetworkCounterReader()
-        let nics = netReader.readCounters()
-        print("PROXY: enabled=\(proxy.isAnyEnabled) summary=\(proxy.endpointSummary)")
-        print("THRONE: \(throne.statusText) guiPid=\(String(describing: throne.guiPid)) corePid=\(String(describing: throne.corePid)) realtimeAPI=\(throne.realtimeAPIAvailable)")
-        print("ACTIVE_NICS: \(nics.map { "\($0.name)(rx=\($0.rxBytes),tx=\($0.txBytes))" }.joined(separator: ", "))")
+        if diagnostics {
+            let proxy = SystemProxyReader.readStatus()
+            let throne = ThroneProcessDetector.detectStatus()
+            let nics = SystemNetworkCounterReader().readCounters()
+            print("PROXY: enabled=\(proxy.isAnyEnabled) summary=\(proxy.endpointSummary)")
+            print("THRONE: \(throne.statusText) guiPid=\(String(describing: throne.guiPid)) corePid=\(String(describing: throne.corePid)) realtimeAPI=\(throne.realtimeAPIAvailable)")
+            print("ACTIVE_NICS: \(nics.map { "\($0.name)(rx=\($0.rxBytes),tx=\($0.txBytes))" }.joined(separator: ", "))")
+        }
 
         let auditStatus = validWindows > 0 ? "OK" : "INSUFFICIENT_DATA"
         print("AUDIT_SUMMARY|total_windows=\(windows.count)|valid_windows=\(validWindows)|empty_windows=\(emptyWindows)|status=\(auditStatus)")
@@ -261,6 +268,7 @@ struct ThroneMonitorAuditCLI {
         print("""
         Usage: ThroneMonitorAudit [options]
           --db <path>                                 Path to throne_stats.db
+          --diagnostics                               Include private node names, types, proxy and network details (local only)
           --mode <all|dynamic|fixed|custom>           Window set to audit (default: all, or custom when --from/--to/--window passed)
                                                      Only all and custom accept custom windows.
           --from <YYYY-MM-DD[ HH:MM:SS]|epoch>        Custom start (inclusive)

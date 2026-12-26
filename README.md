@@ -1,95 +1,76 @@
-# Throne Monitor v0.1.1
+# Throne Monitor
 
-原生 macOS 本地代理流量监控工具（Swift 6 + SwiftUI + MenuBarExtra + Swift Charts + SQLite3 只读访问），用于实时查看全机物理网卡网速，并与本地 Throne SQLite 统计数据库对账展示代理流量、节点分布与应用消耗排行。
+[English](README.en.md) · [贡献指南](CONTRIBUTING.md) · [隐私与安全](SECURITY.md) · [MIT](LICENSE)
 
-## 环境要求
+**v0.1.2 · macOS 14+ · Swift 6**。独立开发的 macOS 菜单栏工具，不隶属于 Throne。查看全机上下行网速、Throne 代理用量、节点占比和应用排行。数据保留在本机，不需要管理员权限或第三方服务。
 
-- macOS 14.0 及以上（本机验证环境：macOS 26.6.2 arm64 / Xcode 27.3 / Swift 6.4.4 / SQLite 3.51.0）
-- 本地 Throne 统计数据库（默认路径：`~/Library/Preferences/Throne/config/throne_stats.db`）
-- 无需 root 权限，无需 Electron 或额外后台常驻守护进程
+![近七天代理流量与应用排行，使用模拟数据](docs/screenshots/analytics-light.png)
 
-## 数据来源与统计口径（实机复核）
+## 先试用，无需 Throne
 
-1. **SQLite 只读事务访问**：
-   - 使用 `SQLITE_OPEN_READONLY | SQLITE_OPEN_URI` 配合 `file:<path>?mode=ro`、`PRAGMA query_only = ON` 与 `PRAGMA busy_timeout = 1500`，并在单个 `BEGIN DEFERRED` 快照事务内执行查询。
-   - 兼容 WAL 模式，绝不修改、迁移或锁定源库。
-2. **分钟向小时归档边界（防重复与防遗漏）**：
-   - 实机复核 `throne_stats.db` 归档行为证实：Throne 按约 48 小时滚动窗口，将旧分钟记录增量累加（additive upsert）到 `*_hour` 表并删除已归档的 `*_minute` 行（例：`2026-12-24 17:00:00` 在 17:59 归档前，`config_traffic_hour` 含 17:00~17:58 共 `11,581,614 / 382,828,912`，`config_traffic_minute` 含 17:59 共 `144,543 / 537,357`；归档后 `config_traffic_hour` 精确增长为 `11,726,157 / 383,366,269`，`17:59` 从分钟表移除）。
-   - 因此 `*_hour` 与 `*_minute` 在同一事务快照中构成**严格不相交分区**，通过 `UNION ALL` 合并求和即可保证任意时间窗口（含半归档边界小时）零重复、零遗漏。
-3. **维度隔离、Direct 排除与实时网速区分**：
-   - **代理总量口径**：仅统计代理节点流量（`config_traffic_hour` + `config_traffic_minute`），统一排除 Direct 直连记录（判定规则：`profile_id = -101`、或 `type = 'direct'`、或仅在 `type` 为空时 `name = 'Direct'`；具有明确代理协议类型如 `xrayvless`、`shadowsocks`、`custom` 的节点即使命名为 `Direct` 也不会被误排除），覆盖总量、趋势、节点排行、占比、分钟均值与独立对账脚本；应用表（`app_traffic_*`）作为独立分析维度展示，绝不与节点总量相加。
-   - **全机实时网速 vs 代理速率**：实机核查确认 `ThroneCore` 以 `root` 运行且未开放非特权本地实时统计 API。顶部菜单栏实时网速通过 `sysctl(NET_RT_IFLIST2)` 采集全机活跃物理网卡（过滤 `lo0`、`utun*`、`awdl*`、`bridge*` 等虚拟/回环接口）速率，并在 UI 中明确标注「全机物理网卡 · 非代理单独速率」；代理速率降级为 SQLite 分钟均值，以最近已记录的有效分钟为准并带 3 分钟时效校验（若最新分钟仅含直连记录则显示该分钟代理流量为零，不沿用更早的非零代理速率），严格区分「有效近期速率 / 近期零代理流量 / 已过期历史记录（不作当前速率）/ 不可用」。
-   - **单位**：默认按 1000 进制自动显示 `KB / MB / GB / TB`，可在「设置 → 通用与显示 → 流量与速率单位」切换为 1024 进制 `KiB / MiB / GiB / TiB`。速率使用同一进制，升级保留已保存的选择。
-   - **非整点时区**：按天聚合保留分钟级精确时间戳，避免 UTC+5:30 等非整点时区跨日遗漏；若窗口涉及按 UTC 整点归档的 `config_traffic_hour` 数据，界面明确提示无法按半点/刻钟拆分该归档小时桶。
-
-## 项目结构
-
-```text
-throne-monitor/
-├── Package.swift
-├── README.md
-├── Sources/
-│   ├── ThroneMonitorCore/
-│   │   ├── Models/TrafficModels.swift          # 单位换算、时间窗口、数据结构
-│   │   ├── Database/ThroneStatsRepository.swift # SQLite 只读 WAL 快照查询与归档合并
-│   │   ├── Services/NetworkSpeedMonitor.swift   # 物理网卡计数器采样与重置/休眠处理
-│   │   ├── Services/SystemStatusMonitor.swift   # 系统代理检测、Throne 进程检测、图标与登录项
-│   │   ├── Settings/AppSettings.swift           # UserDefaults 本地配置持久化
-│   │   └── State/MonitorViewModel.swift         # 定时调度、休眠/跨日监听与视图状态
-│   ├── ThroneMonitor/
-│   │   ├── ThroneMonitorApp.swift               # MenuBarExtra、统计窗口与设置窗口入口
-│   │   └── Views/
-│   │       ├── ThemeAndComponents.swift         # 统一色板、状态徽章、异常横幅、占比条
-│   │       ├── QuickPanelView.swift             # 菜单栏快捷面板（实时趋势、摘要、今日 TOP 5）
-│   │       ├── AnalyticsWindowView.swift        # 独立统计窗口（KPI、Swift Charts、排行）
-│   │       └── SettingsView.swift               # 通用显示与数据库路径/连接检测设置
-│   └── ThroneMonitorAudit/
-│       └── main.swift                           # 独立数据对账 CLI（固定窗口验证）
-├── Tests/
-│   └── ThroneMonitorTests/ThroneMonitorTests.swift
-└── scripts/
-    ├── build-app.sh                             # 构建并签名 build/ThroneMonitor.app
-    ├── reconcile.sh                             # 独立 sqlite3 对账验证脚本
-    ├── soak-test.sh                             # 10 分钟连续运行性能与稳定性采样
-    └── capture-screenshots.sh                   # 浅/深色窗口实机截图脚本
-```
-
-## 构建、测试与运行命令
+在 macOS 安装支持 Swift 6 的 Xcode，确认 `swift --version`。在仓库根目录运行：
 
 ```bash
-cd ~/Downloads/codex-project/throne-monitor
-
-# 1. 运行自动化单元测试
-swift test
-
-# 2. 构建独立 macOS 应用包（产出 build/ThroneMonitor.app）
-chmod +x scripts/*.sh
-./scripts/build-app.sh
-
-# 3. 启动应用（常驻顶部菜单栏）
-open build/ThroneMonitor.app
-
-# 4. SQLite 独立对账（动态历史窗口 + 固定回归样例 + 节点分类验证；支持自定义日期）
-./scripts/reconcile.sh
-# 自定义窗口默认单独执行；可加 --mode all 合并预设窗口，不能与 dynamic / fixed 混用。
-./scripts/reconcile.sh --from 2026-12-19 --to 2026-12-26 --granularity day
-./scripts/reconcile.sh --synthetic
-
-# 5. 捕获浅色 / 深色界面截图（输出至 docs/screenshots/）
-./scripts/capture-screenshots.sh
-
-# 6. 分场景资源占用采样（菜单关闭 / 快捷面板打开 / 统计窗口打开）及 10 分钟稳定性测试
-./scripts/soak-test.sh --scenario all --duration 60 --interval 15 --out docs/scenario-metrics.csv
-./scripts/soak-test.sh --scenario menu-closed --duration 600 --interval 30 --out docs/soak-metrics.csv
+swift run ThroneMonitor --demo
 ```
 
-## 隐私与安全边界
+演示模式使用当天 16:30 的模拟快照，自动打开统计窗口。可切换时间范围、粒度、排序和单位。演示不连接真实数据库、不读取实际网速或代理状态，不改变登录项或已保存偏好。退出后不保留演示数据。
 
-- 仅以只读方式读取本地 `throne_stats.db`，不写入、不修改 Throne 任何配置文件或系统代理设置。
-- 明确不查询 `config_meta.server_address`，不读取订阅密钥，不抓包、不解密流量、不发起任何网络上传。
-- 菜单关闭后暂停趋势图 UI 更新；休眠唤醒与网络切换自动重置网卡计数器基线，防止异常尖峰。
+<details>
+<summary>更多演示截图：快捷面板、设置、深色趋势图</summary>
 
-## v0.1 范围限制
+<img src="docs/screenshots/quick-panel-light.png" width="315" alt="菜单栏快捷面板，模拟数据">
+<img src="docs/screenshots/settings-light.png" width="460" alt="通用与显示，演示模式">
 
-- 不包含套餐配额管理、异常预警、消耗预测、云同步及 AI 分析。
-- 因 Throne 未暴露非特权本地实时速率接口，代理速率以 SQLite 分钟级统计展示；菜单栏 1 秒级实时网速为全机物理网卡速率。
+![今日流量趋势，深色显示，模拟数据](docs/screenshots/analytics-dark.png)
+
+</details>
+
+## 使用本机数据
+
+1. 确认 Throne 已生成统计数据库。默认路径为 `~/Library/Preferences/Throne/config/throne_stats.db`。
+2. 退出演示实例，在仓库根目录构建并启动：
+
+   ```bash
+   bash scripts/build-app.sh
+   open build/ThroneMonitor.app
+   ```
+
+3. 从菜单栏打开快捷面板。路径不同时进入「设置 → 数据源」选择统计库并检测连接。无代理统计时仍可查看全机网速。
+
+本版本提供源码和本地构建脚本，生成的应用仅使用本地 ad-hoc 签名，未经过 Developer ID 签名或 Apple 公证。没有附带 DMG。
+
+## 如何读数
+
+| 指标 | 来源与边界 |
+| --- | --- |
+| 全机网速 | 物理网卡计数差，默认每秒刷新；不代表代理专用网速。休眠唤醒或网卡切换会重置采样基线。 |
+| 代理分钟均值 | 最近有效分钟内的总量除以 60。仅有直连时显示零；超过 3 分钟的记录只作历史参考。 |
+| 代理总量、趋势和节点占比 | 只读查询 `config_traffic_hour` 和 `config_traffic_minute`，排除 Direct。内置 ID -101 或协议为 direct 视为直连，仅协议为空时按 Direct 名称兜底。 |
+| 应用排行 | 来自 `app_traffic_*`，是独立维度，不与节点总量相加。 |
+| 流量单位 | 默认 KB / MB / GB（1000 进制），可选 KiB / MiB / GiB（1024 进制），速率遵循同一进制。 |
+
+时间窗口左闭右开。统计依赖 Throne 将已归档分钟累加到小时表后删除原记录；不同版本的库结构和归档策略可能不兼容。SQLite 使用只读连接和单次查询事务快照，兼容 WAL。已归档整小时无法拆分到分钟或非整点时区的日界线。数值不等同于服务商账单。
+
+## 验证与排障
+
+```bash
+swift test
+bash scripts/reconcile.sh --synthetic
+```
+
+以上无需真实库。只在本机核对真实用量时使用以下命令，日期替换为数据库覆盖范围：
+
+```bash
+bash scripts/reconcile.sh --mode dynamic
+bash scripts/reconcile.sh --from 2026-01-01 --to 2026-01-08 --granularity day
+```
+
+- 对账退出码：0 表示至少一个窗口有有效样本且全部核对一致，1 为错误或不一致，2 为所有窗口均缺有效样本。默认包含动态窗口及固定回归窗口；自定义窗口可单独执行或配合 `--mode all`，不可与 `dynamic`、`fixed` 混用。
+- 检查文件存在、读取权限及数据库结构。不要修改源库或单独移动活动数据库的 WAL 文件。对账时若发生新写入，改用已结束的时间段复测。
+- 演示截图：`bash scripts/capture-screenshots.sh`。只在图形会话运行，需屏幕录制权限，输出到 `docs/screenshots/`。性能采样参见 `bash scripts/soak-test.sh --help`，仅供本机使用。
+- 默认对账不输出节点名称、协议、代理端点或网卡计数。请勿公开真实对账输出、订阅信息、路径或数据库。详见[隐私与安全](SECURITY.md)。
+
+## 参与项目
+
+欢迎提交脱敏问题与 PR，详见[贡献指南](CONTRIBUTING.md)。源代码按 [MIT License](LICENSE) 授权，版权归 Throne Monitor contributors。

@@ -73,19 +73,7 @@ struct AnalyticsWindowView: View {
 
                 Spacer()
 
-                StatusPill(
-                    title: viewModel.throneStatus.isRunning ? "Throne 运行中" : "Throne 未运行",
-                    symbol: "bolt.shield",
-                    isPositive: viewModel.throneStatus.isRunning,
-                    tooltip: viewModel.throneStatus.realtimeAPINote
-                )
-
-                StatusPill(
-                    title: viewModel.systemProxyStatus.isAnyEnabled ? "系统代理开启" : "系统代理关闭",
-                    symbol: "globe",
-                    isPositive: viewModel.systemProxyStatus.isAnyEnabled,
-                    tooltip: viewModel.systemProxyStatus.endpointSummary
-                )
+                MonitorStatus(viewModel: viewModel)
 
                 Button {
                     viewModel.refreshAllNow()
@@ -238,7 +226,7 @@ struct AnalyticsWindowView: View {
                                 .controlSize(.mini)
                         }
                     }
-                    Text("按代理节点流量表（config_traffic_*，已排除 Direct 直连）汇总，悬停可查看各时段上传/下载明细")
+                    Text("仅统计代理节点，已排除直连流量")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
@@ -246,8 +234,8 @@ struct AnalyticsWindowView: View {
                 Spacer()
 
                 HStack(spacing: 12) {
-                    legendItem(label: "上传", color: TrafficTheme.uploadColor)
-                    legendItem(label: "下载", color: TrafficTheme.downloadColor)
+                    legendItem(label: "↓ 下载", color: TrafficTheme.downloadColor)
+                    legendItem(label: "↑ 上传", color: TrafficTheme.uploadColor)
                 }
                 .padding(.trailing, 6)
 
@@ -371,7 +359,8 @@ struct AnalyticsWindowView: View {
                     AreaMark(
                         x: .value("时间", point.timestamp),
                         y: .value("下载", Double(point.download)),
-                        series: .value("方向", "下载")
+                        series: .value("方向", "下载"),
+                        stacking: .unstacked
                     )
                     .foregroundStyle(TrafficTheme.downloadColor.opacity(0.14))
                     .interpolationMethod(.monotone)
@@ -388,7 +377,8 @@ struct AnalyticsWindowView: View {
                     AreaMark(
                         x: .value("时间", point.timestamp),
                         y: .value("上传", Double(point.upload)),
-                        series: .value("方向", "上传")
+                        series: .value("方向", "上传"),
+                        stacking: .unstacked
                     )
                     .foregroundStyle(TrafficTheme.uploadColor.opacity(0.12))
                     .interpolationMethod(.monotone)
@@ -399,7 +389,7 @@ struct AnalyticsWindowView: View {
                         series: .value("方向", "上传")
                     )
                     .foregroundStyle(TrafficTheme.uploadColor)
-                    .lineStyle(StrokeStyle(lineWidth: 1.75))
+                    .lineStyle(StrokeStyle(lineWidth: 1.75, dash: [5, 3]))
                     .interpolationMethod(.monotone)
                 }
             }
@@ -544,7 +534,7 @@ struct AnalyticsWindowView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("应用消耗排行（\(apps.count)）")
                         .font(.system(size: 13.5, weight: .semibold))
-                    Text("基于 app_traffic_* 独立统计 · 合计 \(TrafficFormatter.formatBytes(appTotals.total, mode: viewModel.settings.unitMode))（不与节点总量相加）")
+                    Text("独立统计 · 合计 \(TrafficFormatter.formatBytes(appTotals.total, mode: viewModel.settings.unitMode))，不计入节点总量")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                 }
@@ -667,7 +657,7 @@ struct AnalyticsWindowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("代理节点消耗排行（\(nodes.count)）")
                     .font(.system(size: 13.5, weight: .semibold))
-                Text("代理总量口径（config_traffic_*，已排除 Direct 直连）与占比")
+                Text("按流量排序 · 占比不含直连")
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
             }
@@ -770,7 +760,7 @@ struct AnalyticsWindowView: View {
                     .monospacedDigit()
             }
 
-            Text("统计口径：代理总量、趋势图与节点排行基于 Throne SQLite 代理节点流量（config_traffic_hour + config_traffic_minute 事务快照合并，已严格排除 Direct 直连记录）；应用排行基于 app_traffic_* 独立统计，不与节点总量相加；顶部菜单栏实时网速为全机物理网卡速率，与代理流量严格区分。")
+            Text(viewModel.isDemo ? "当前为模拟数据，未连接本机 Throne 数据库。" : "代理统计来自 Throne 数据库。应用流量独立统计，不与节点总量相加。菜单栏实时网速来自全机物理网卡。")
                 .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
