@@ -234,8 +234,9 @@ reconcile_one_db() {
 }
 
 run_synthetic_suite() {
+    local tmp_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
     local tmp_dir
-    tmp_dir="$(mktemp -d)"
+    tmp_dir="$(mktemp -d "$tmp_root/throne-monitor-reconcile.XXXXXX")"
     trap "rm -rf '$tmp_dir'" RETURN
 
     local syn_db="$tmp_dir/synthetic_stats.db"
@@ -244,7 +245,9 @@ run_synthetic_suite() {
     echo "========================================================================"
     echo "==> Creating independent synthetic SQLite database for classification & boundary reconciliation"
     sqlite3 "$syn_db" <<'SQL'
-PRAGMA journal_mode=WAL;
+-- Keep the CLI-created fixture portable across macOS runners. WAL behavior is
+-- covered separately by the Swift repository tests against a persistent DB.
+PRAGMA journal_mode=DELETE;
 CREATE TABLE config_traffic_minute (
     bucket_start INTEGER NOT NULL,
     profile_id   INTEGER NOT NULL,
