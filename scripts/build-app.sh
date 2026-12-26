@@ -69,8 +69,8 @@ for (name, px) in sizes {
     let card = rect.insetBy(dx: inset, dy: inset)
     let radius = card.width * 0.22
     let path = NSBezierPath(roundedRect: card, xRadius: radius, yRadius: radius)
-    let grad = NSGradient(starting: NSColor(srgbRed: 0.18, green: 0.22, blue: 0.26, alpha: 1),
-                          ending: NSColor(srgbRed: 0.07, green: 0.08, blue: 0.12, alpha: 1))!
+    let grad = NSGradient(starting: NSColor(srgbRed: 48/255, green: 48/255, blue: 45/255, alpha: 1),
+                          ending: NSColor(srgbRed: 36/255, green: 36/255, blue: 34/255, alpha: 1))!
     grad.draw(in: path, angle: -90)
 
     // Draw crisp upload/download arrows
@@ -91,8 +91,8 @@ for (name, px) in sizes {
         color.setStroke()
         p.stroke()
     }
-    drawArrow(s * 0.37, s * 0.28, s * 0.72, NSColor(srgbRed: 0.76, green: 0.67, blue: 1, alpha: 1))
-    drawArrow(s * 0.63, s * 0.72, s * 0.28, NSColor(srgbRed: 0.30, green: 0.87, blue: 0.75, alpha: 1))
+    drawArrow(s * 0.37, s * 0.28, s * 0.72, NSColor(srgbRed: 194/255, green: 193/255, blue: 185/255, alpha: 1))
+    drawArrow(s * 0.63, s * 0.72, s * 0.28, NSColor(srgbRed: 245/255, green: 159/255, blue: 121/255, alpha: 1))
 
     NSGraphicsContext.restoreGraphicsState()
     if let data = rep.representation(using: .png, properties: [:]) {

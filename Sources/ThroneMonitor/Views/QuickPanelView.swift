@@ -19,7 +19,7 @@ struct QuickPanelView: View {
                         .font(.system(size: 12))
                     Text("Throne 当前未运行，历史统计仍可离线查看")
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 8)
@@ -54,6 +54,9 @@ struct QuickPanelView: View {
         }
         .padding(12)
         .frame(width: 356)
+        .foregroundStyle(TrafficTheme.ink)
+        .tint(TrafficTheme.downloadText)
+        .background(TrafficTheme.panelBackground)
         .onAppear {
             viewModel.setQuickPanelVisible(true)
         }
@@ -69,7 +72,7 @@ struct QuickPanelView: View {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.up.arrow.down")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(TrafficTheme.downloadColor)
+                    .foregroundStyle(TrafficTheme.downloadLine)
                 Text("Throne Monitor")
                     .font(.system(size: 13.5, weight: .semibold))
                 Spacer()
@@ -102,19 +105,19 @@ struct QuickPanelView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(viewModel.isDemo ? "模拟网速" : "全机实时网速")
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 if !viewModel.currentSpeed.activeInterfaces.isEmpty {
                     Text(viewModel.currentSpeed.activeInterfaces.joined(separator: ", "))
                         .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.14)))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 Spacer()
                 Text(viewModel.isDemo ? "离线样例 · 非真实网速" : "物理网卡 · 非代理单独速率")
                     .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
             }
 
             HStack(spacing: 12) {
@@ -122,13 +125,13 @@ struct QuickPanelView: View {
                     symbol: "arrow.up",
                     label: "上传",
                     value: TrafficFormatter.formatSpeed(viewModel.currentSpeed.uploadBytesPerSec, mode: viewModel.settings.unitMode),
-                    color: TrafficTheme.uploadColor
+                    color: TrafficTheme.uploadLine
                 )
                 speedReadout(
                     symbol: "arrow.down",
                     label: "下载",
                     value: TrafficFormatter.formatSpeed(viewModel.currentSpeed.downloadBytesPerSec, mode: viewModel.settings.unitMode),
-                    color: TrafficTheme.downloadColor
+                    color: TrafficTheme.downloadLine
                 )
             }
 
@@ -145,18 +148,18 @@ struct QuickPanelView: View {
             HStack(spacing: 4) {
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Text("代理分钟均值（\(DateFormatting.minuteShort.string(from: latest.bucketStart))）：")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Text("↑\(TrafficFormatter.formatSpeed(latest.avgUploadBytesPerSec, mode: viewModel.settings.unitMode, compact: true))")
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(TrafficTheme.uploadColor)
+                    .foregroundStyle(TrafficTheme.uploadText)
                 Text("↓\(TrafficFormatter.formatSpeed(latest.avgDownloadBytesPerSec, mode: viewModel.settings.unitMode, compact: true))")
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(TrafficTheme.downloadColor)
+                    .foregroundStyle(TrafficTheme.downloadText)
                 Spacer(minLength: 0)
             }
             .help(viewModel.throneStatus.realtimeAPINote)
@@ -165,10 +168,10 @@ struct QuickPanelView: View {
             HStack(spacing: 4) {
                 Image(systemName: "pause.circle")
                     .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Text("代理分钟均值（\(DateFormatting.minuteShort.string(from: bucketStart))）：\(TrafficFormatter.formatSpeed(0, mode: viewModel.settings.unitMode, compact: true))（近期零代理流量）")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Spacer(minLength: 0)
             }
             .help("最近一分钟内未产生代理节点流量（已排除 Direct 直连）")
@@ -183,7 +186,7 @@ struct QuickPanelView: View {
                         let age = context.date.timeIntervalSince(rate.bucketStart)
                         Text("代理速率无近期数据 · 最近历史（\(DateFormatting.minuteShort.string(from: rate.bucketStart))，\(TrafficFormatter.formatStaleDuration(age))）")
                             .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(TrafficTheme.secondaryInk)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 0)
@@ -191,7 +194,7 @@ struct QuickPanelView: View {
                 Text("历史分钟均值（已过期，非当前速率）：↑\(TrafficFormatter.formatSpeed(rate.avgUploadBytesPerSec, mode: viewModel.settings.unitMode, compact: true))  ↓\(TrafficFormatter.formatSpeed(rate.avgDownloadBytesPerSec, mode: viewModel.settings.unitMode, compact: true))")
                     .font(.system(size: 9.5))
                     .monospacedDigit()
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                     .lineLimit(1)
             }
             .help("该条代理记录已超过 3 分钟时效窗口，仅作历史参考，不作为当前代理速率展示")
@@ -200,10 +203,10 @@ struct QuickPanelView: View {
             HStack(spacing: 4) {
                 Image(systemName: "slash.circle")
                     .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Text("代理分钟均值：不可用（\(reason)）")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Spacer(minLength: 0)
             }
             .help(viewModel.throneStatus.realtimeAPINote)
@@ -219,7 +222,7 @@ struct QuickPanelView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
                     .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Text(value)
                     .font(.system(size: 13.5, weight: .semibold))
                     .monospacedDigit()
@@ -250,7 +253,7 @@ struct QuickPanelView: View {
                             y: .value("下载", sample.downloadBytesPerSec),
                             series: .value("类型", "下载")
                         )
-                        .foregroundStyle(TrafficTheme.downloadColor.opacity(0.14))
+                        .foregroundStyle(TrafficTheme.downloadFill)
                         .interpolationMethod(.monotone)
 
                         LineMark(
@@ -258,7 +261,7 @@ struct QuickPanelView: View {
                             y: .value("下载", sample.downloadBytesPerSec),
                             series: .value("类型", "下载")
                         )
-                        .foregroundStyle(TrafficTheme.downloadColor)
+                        .foregroundStyle(TrafficTheme.downloadLine)
                         .lineStyle(StrokeStyle(lineWidth: 1.5))
                         .interpolationMethod(.monotone)
 
@@ -267,8 +270,8 @@ struct QuickPanelView: View {
                             y: .value("上传", sample.uploadBytesPerSec),
                             series: .value("类型", "上传")
                         )
-                        .foregroundStyle(TrafficTheme.uploadColor)
-                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .foregroundStyle(TrafficTheme.uploadLine)
+                        .lineStyle(StrokeStyle(lineWidth: 1.25, dash: [4, 3]))
                         .interpolationMethod(.monotone)
                     }
                 }
@@ -291,7 +294,7 @@ struct QuickPanelView: View {
                     Spacer()
                     Text("正在采样近期网速趋势…")
                         .font(.system(size: 10.5))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     Spacer()
                 }
                 .frame(height: 44)
@@ -310,11 +313,11 @@ struct QuickPanelView: View {
             HStack {
                 Text("代理流量统计")
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Spacer()
-                Text("代理节点口径（已排除直连）· 只读 SQLite")
+                Text("已排除直连")
                     .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
             }
 
             let summary = viewModel.databaseHealth.isConnected ? viewModel.quickSummary : nil
@@ -335,23 +338,23 @@ struct QuickPanelView: View {
                 HStack {
                     Text(title)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
 
                 if let totals {
                     Text(TrafficFormatter.formatBytes(totals.total, mode: viewModel.settings.unitMode))
                         .font(.system(size: 14, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(TrafficTheme.ink)
                     HStack(spacing: 6) {
                         Text("↑\(TrafficFormatter.formatBytes(totals.upload, mode: viewModel.settings.unitMode, compact: true))")
-                            .foregroundStyle(TrafficTheme.uploadColor)
+                            .foregroundStyle(TrafficTheme.uploadText)
                         Text("↓\(TrafficFormatter.formatBytes(totals.download, mode: viewModel.settings.unitMode, compact: true))")
-                            .foregroundStyle(TrafficTheme.downloadColor)
+                            .foregroundStyle(TrafficTheme.downloadText)
                     }
                     .font(.system(size: 10))
                     .monospacedDigit()
@@ -359,10 +362,10 @@ struct QuickPanelView: View {
                 } else {
                     Text("--")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     Text("暂无数据")
                         .font(.system(size: 10))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
             }
             .padding(8)
@@ -386,11 +389,11 @@ struct QuickPanelView: View {
             HStack {
                 Text("今日应用流量 TOP 5")
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Spacer()
-                Text("独立维度 · 不与节点叠加")
+                Text("独立统计")
                     .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
             }
 
             let apps = viewModel.quickSummary?.todayTopApps ?? []
@@ -399,7 +402,7 @@ struct QuickPanelView: View {
                     Spacer()
                     Text(viewModel.databaseHealth.isConnected ? "今日暂无应用流量记录" : "等待数据库连接")
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                         .padding(.vertical, 12)
                     Spacer()
                 }
@@ -426,7 +429,7 @@ struct QuickPanelView: View {
                                 Text(TrafficFormatter.formatPercentage(app.share))
                                     .font(.system(size: 10))
                                     .monospacedDigit()
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TrafficTheme.secondaryInk)
                                     .frame(width: 36, alignment: .trailing)
                             }
                         }
@@ -463,7 +466,7 @@ struct QuickPanelView: View {
                 Text(DateFormatting.timeOnly.string(from: updated))
                     .font(.system(size: 10))
                     .monospacedDigit()
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
             }
 
             Button("退出") {
@@ -471,7 +474,7 @@ struct QuickPanelView: View {
             }
             .controlSize(.small)
             .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(TrafficTheme.secondaryInk)
         }
     }
 }

@@ -71,6 +71,7 @@ SWIFT
 }
 
 capture_one "$OUT_DIR/quick-panel-light.png" --appearance light --open-quick-panel
+capture_one "$OUT_DIR/quick-panel-dark.png" --appearance dark --open-quick-panel
 capture_one "$OUT_DIR/analytics-light.png" --appearance light --preset last7Days --open-analytics
 capture_one "$OUT_DIR/analytics-dark.png" --appearance dark --preset today --open-analytics
 capture_one "$OUT_DIR/settings-light.png" --appearance light --open-settings

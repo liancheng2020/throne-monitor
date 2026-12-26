@@ -25,8 +25,8 @@ struct SettingsView: View {
             .labelsHidden()
             .pickerStyle(.segmented)
             .controlSize(.large)
-            .frame(width: 260)
-            .padding(.vertical, 14)
+            .frame(width: 188)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .overlay(alignment: .trailing) {
                 if viewModel.isDemo { MonitorStatus(viewModel: viewModel).padding(.trailing, 16) }
@@ -39,6 +39,7 @@ struct SettingsView: View {
             }
         }
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
+        .background(TrafficTheme.panelBackground)
         .onAppear {
             draftPath = settings.databasePath
             Task {
@@ -59,10 +60,10 @@ struct SettingsView: View {
                 .disabled(viewModel.isDemo)
                 HStack {
                     Text("登录项状态")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     Spacer()
                     Text(viewModel.launchAtLoginStatus.description)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 .font(.system(size: 11.5))
 
@@ -79,7 +80,7 @@ struct SettingsView: View {
 
                 HStack {
                     Text("当前预览")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     Spacer()
                     Text(viewModel.menuBarLabelText)
                         .font(.system(size: 11.5, weight: .medium))
@@ -88,7 +89,7 @@ struct SettingsView: View {
                         .padding(.vertical, 3)
                         .background(
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.secondary.opacity(0.12))
+                                .fill(TrafficTheme.ink.opacity(0.07))
                         )
                 }
             }
@@ -115,6 +116,8 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .tint(TrafficTheme.downloadLine)
     }
 
     // MARK: - Database Tab
@@ -133,6 +136,8 @@ struct SettingsView: View {
             privacySection
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .tint(TrafficTheme.downloadText)
     }
 
     private var databasePathSection: some View {
@@ -175,6 +180,7 @@ struct SettingsView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(TrafficTheme.action)
                 }
                 .controlSize(.small)
             }
@@ -185,7 +191,7 @@ struct SettingsView: View {
         Section("连接诊断结果") {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: viewModel.databaseHealth.isConnected ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(viewModel.databaseHealth.isConnected ? .green : .orange)
+                    .foregroundStyle(viewModel.databaseHealth.isConnected ? TrafficTheme.connected : Color.orange)
                     .font(.system(size: 15))
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -195,13 +201,13 @@ struct SettingsView: View {
                         if let testedAt = viewModel.lastConnectionTestAt {
                             Text("检测于 \(DateFormatting.timeOnly.string(from: testedAt))")
                                 .font(.system(size: 10.5))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(TrafficTheme.secondaryInk)
                                 .monospacedDigit()
                         }
                     }
                     Text(viewModel.databaseHealth.detailMessage)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
 
                     if case .connected(let cov) = viewModel.databaseHealth,
@@ -209,7 +215,7 @@ struct SettingsView: View {
                        let latest = cov.latestTimestamp {
                         Text("覆盖时间：\(DateFormatting.dateTimeShort.string(from: earliest)) ~ \(DateFormatting.dateTimeShort.string(from: latest))")
                             .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(TrafficTheme.secondaryInk)
                             .monospacedDigit()
                     }
                 }
@@ -226,7 +232,7 @@ struct SettingsView: View {
                 Label("不读取订阅密钥或节点服务器地址，不抓包、不修改系统代理、不上传任何数据", systemImage: "hand.raised.shield")
             }
             .font(.system(size: 11))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(TrafficTheme.secondaryInk)
         }
     }
 

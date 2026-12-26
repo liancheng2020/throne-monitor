@@ -34,7 +34,8 @@ struct AnalyticsWindowView: View {
             }
         }
         .frame(minWidth: 780, minHeight: 600)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .foregroundStyle(TrafficTheme.ink)
+        .background(TrafficTheme.panelBackground)
         .onAppear {
             draftStartDate = viewModel.customStartDate
             draftEndDate = viewModel.customEndDate
@@ -96,13 +97,13 @@ struct AnalyticsWindowView: View {
                 HStack(spacing: 10) {
                     Text("日期范围：")
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     DatePicker("开始", selection: $draftStartDate, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.compact)
                     Text("至")
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     DatePicker("结束", selection: $draftEndDate, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.compact)
@@ -111,13 +112,14 @@ struct AnalyticsWindowView: View {
                     }
                     .controlSize(.small)
                     .buttonStyle(.borderedProminent)
+                    .tint(TrafficTheme.action)
                     Spacer()
                 }
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+        .background(TrafficTheme.cardBackground)
     }
 
     // MARK: - KPI Cards
@@ -132,7 +134,7 @@ struct AnalyticsWindowView: View {
             kpiCard(
                 title: "代理总流量",
                 symbol: "arrow.up.arrow.down.circle.fill",
-                color: TrafficTheme.totalAccent,
+                color: TrafficTheme.ink,
                 value: report != nil ? TrafficFormatter.formatBytes(totals.total, mode: viewModel.settings.unitMode) : "--",
                 delta: report?.totalDeltaRatio,
                 prevLabel: prevLabel,
@@ -141,7 +143,7 @@ struct AnalyticsWindowView: View {
             kpiCard(
                 title: "上传流量",
                 symbol: "arrow.up.circle.fill",
-                color: TrafficTheme.uploadColor,
+                color: TrafficTheme.uploadLine,
                 value: report != nil ? TrafficFormatter.formatBytes(totals.upload, mode: viewModel.settings.unitMode) : "--",
                 delta: report?.uploadDeltaRatio,
                 prevLabel: prevLabel,
@@ -150,7 +152,7 @@ struct AnalyticsWindowView: View {
             kpiCard(
                 title: "下载流量",
                 symbol: "arrow.down.circle.fill",
-                color: TrafficTheme.downloadColor,
+                color: TrafficTheme.downloadLine,
                 value: report != nil ? TrafficFormatter.formatBytes(totals.download, mode: viewModel.settings.unitMode) : "--",
                 delta: report?.downloadDeltaRatio,
                 prevLabel: prevLabel,
@@ -175,7 +177,7 @@ struct AnalyticsWindowView: View {
                     .font(.system(size: 13))
                 Text(title)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                 Spacer()
             }
 
@@ -191,7 +193,7 @@ struct AnalyticsWindowView: View {
                     Text("(\(prevValue))")
                         .font(.system(size: 10.5))
                         .monospacedDigit()
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 Spacer(minLength: 0)
             }
@@ -228,14 +230,14 @@ struct AnalyticsWindowView: View {
                     }
                     Text("仅统计代理节点，已排除直连流量")
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
 
                 Spacer()
 
                 HStack(spacing: 12) {
-                    legendItem(label: "↓ 下载", color: TrafficTheme.downloadColor)
-                    legendItem(label: "↑ 上传", color: TrafficTheme.uploadColor)
+                    legendItem(label: "↓ 下载", color: TrafficTheme.downloadLine)
+                    legendItem(label: "↑ 上传", color: TrafficTheme.uploadLine)
                 }
                 .padding(.trailing, 6)
 
@@ -255,11 +257,11 @@ struct AnalyticsWindowView: View {
             if let fallback = report?.granularityFallbackReason {
                 HStack(spacing: 6) {
                     Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                         .font(.system(size: 11))
                     Text(fallback)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -277,7 +279,7 @@ struct AnalyticsWindowView: View {
                         .padding(.top, 1)
                     Text(tzNote)
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 8)
@@ -292,10 +294,10 @@ struct AnalyticsWindowView: View {
                 VStack(spacing: 6) {
                     Image(systemName: "chart.xyaxis.line")
                         .font(.system(size: 24))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                     Text(viewModel.databaseHealth.isConnected ? "当前时间范围内无代理流量数据" : "数据库不可用，无法加载趋势图")
                         .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 220)
@@ -331,7 +333,7 @@ struct AnalyticsWindowView: View {
                 .frame(width: 10, height: 4)
             Text(label)
                 .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(TrafficTheme.secondaryInk)
         }
     }
 
@@ -344,14 +346,14 @@ struct AnalyticsWindowView: View {
                         x: .value("时间", point.timestamp, unit: .day),
                         y: .value("下载", Double(point.download))
                     )
-                    .foregroundStyle(TrafficTheme.downloadColor.opacity(0.85))
+                    .foregroundStyle(TrafficTheme.downloadBar)
                     .position(by: .value("方向", "下载"))
 
                     BarMark(
                         x: .value("时间", point.timestamp, unit: .day),
                         y: .value("上传", Double(point.upload))
                     )
-                    .foregroundStyle(TrafficTheme.uploadColor.opacity(0.85))
+                    .foregroundStyle(TrafficTheme.uploadLine)
                     .position(by: .value("方向", "上传"))
                 }
             } else {
@@ -362,7 +364,7 @@ struct AnalyticsWindowView: View {
                         series: .value("方向", "下载"),
                         stacking: .unstacked
                     )
-                    .foregroundStyle(TrafficTheme.downloadColor.opacity(0.14))
+                    .foregroundStyle(TrafficTheme.downloadFill)
                     .interpolationMethod(.monotone)
 
                     LineMark(
@@ -370,7 +372,7 @@ struct AnalyticsWindowView: View {
                         y: .value("下载", Double(point.download)),
                         series: .value("方向", "下载")
                     )
-                    .foregroundStyle(TrafficTheme.downloadColor)
+                    .foregroundStyle(TrafficTheme.downloadLine)
                     .lineStyle(StrokeStyle(lineWidth: 1.75))
                     .interpolationMethod(.monotone)
 
@@ -380,7 +382,7 @@ struct AnalyticsWindowView: View {
                         series: .value("方向", "上传"),
                         stacking: .unstacked
                     )
-                    .foregroundStyle(TrafficTheme.uploadColor.opacity(0.12))
+                    .foregroundStyle(TrafficTheme.uploadLine.opacity(0.12))
                     .interpolationMethod(.monotone)
 
                     LineMark(
@@ -388,7 +390,7 @@ struct AnalyticsWindowView: View {
                         y: .value("上传", Double(point.upload)),
                         series: .value("方向", "上传")
                     )
-                    .foregroundStyle(TrafficTheme.uploadColor)
+                    .foregroundStyle(TrafficTheme.uploadLine)
                     .lineStyle(StrokeStyle(lineWidth: 1.75, dash: [5, 3]))
                     .interpolationMethod(.monotone)
                 }
@@ -474,11 +476,11 @@ struct AnalyticsWindowView: View {
                 .monospacedDigit()
             HStack(spacing: 10) {
                 Label(TrafficFormatter.formatBytes(point.upload, mode: viewModel.settings.unitMode), systemImage: "arrow.up")
-                    .foregroundStyle(TrafficTheme.uploadColor)
+                    .foregroundStyle(TrafficTheme.uploadText)
                 Label(TrafficFormatter.formatBytes(point.download, mode: viewModel.settings.unitMode), systemImage: "arrow.down")
-                    .foregroundStyle(TrafficTheme.downloadColor)
+                    .foregroundStyle(TrafficTheme.downloadText)
                 Text("合计 \(TrafficFormatter.formatBytes(point.total, mode: viewModel.settings.unitMode))")
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(TrafficTheme.ink)
             }
             .font(.system(size: 11, weight: .medium))
             .monospacedDigit()
@@ -523,6 +525,7 @@ struct AnalyticsWindowView: View {
                 nodeRankingCard
             }
         }
+        .tint(TrafficTheme.downloadText)
     }
 
     private var appRankingCard: some View {
@@ -536,7 +539,7 @@ struct AnalyticsWindowView: View {
                         .font(.system(size: 13.5, weight: .semibold))
                     Text("独立统计 · 合计 \(TrafficFormatter.formatBytes(appTotals.total, mode: viewModel.settings.unitMode))，不计入节点总量")
                         .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 Spacer()
             }
@@ -544,7 +547,7 @@ struct AnalyticsWindowView: View {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                         .font(.system(size: 11.5))
                     TextField("搜索应用或进程名…", text: $viewModel.appSearchQuery)
                         .textFieldStyle(.plain)
@@ -554,7 +557,7 @@ struct AnalyticsWindowView: View {
                             viewModel.appSearchQuery = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(TrafficTheme.secondaryInk)
                                 .font(.system(size: 11))
                         }
                         .buttonStyle(.plain)
@@ -564,7 +567,7 @@ struct AnalyticsWindowView: View {
                 .padding(.vertical, 5)
                 .background(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(Color(nsColor: .textBackgroundColor))
+                        .fill(TrafficTheme.panelBackground)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -584,7 +587,7 @@ struct AnalyticsWindowView: View {
                 VStack(spacing: 4) {
                     Text(viewModel.appSearchQuery.isEmpty ? "所选时间段无应用流量记录" : "未匹配到包含“\(viewModel.appSearchQuery)”的应用")
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 36)
@@ -602,7 +605,7 @@ struct AnalyticsWindowView: View {
                                     if let path = app.lastPath {
                                         Text(path)
                                             .font(.system(size: 10))
-                                            .foregroundStyle(.tertiary)
+                                            .foregroundStyle(TrafficTheme.secondaryInk)
                                             .lineLimit(1)
                                             .truncationMode(.middle)
                                     }
@@ -614,9 +617,9 @@ struct AnalyticsWindowView: View {
                                         .monospacedDigit()
                                     HStack(spacing: 6) {
                                         Text("↑\(TrafficFormatter.formatBytes(app.upload, mode: viewModel.settings.unitMode, compact: true))")
-                                            .foregroundStyle(TrafficTheme.uploadColor)
+                                            .foregroundStyle(TrafficTheme.uploadText)
                                         Text("↓\(TrafficFormatter.formatBytes(app.download, mode: viewModel.settings.unitMode, compact: true))")
-                                            .foregroundStyle(TrafficTheme.downloadColor)
+                                            .foregroundStyle(TrafficTheme.downloadText)
                                     }
                                     .font(.system(size: 10))
                                     .monospacedDigit()
@@ -630,7 +633,7 @@ struct AnalyticsWindowView: View {
                                 Text(TrafficFormatter.formatPercentage(app.share))
                                     .font(.system(size: 10))
                                     .monospacedDigit()
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TrafficTheme.secondaryInk)
                                     .frame(width: 40, alignment: .trailing)
                             }
                         }
@@ -659,14 +662,14 @@ struct AnalyticsWindowView: View {
                     .font(.system(size: 13.5, weight: .semibold))
                 Text("按流量排序 · 占比不含直连")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
             }
 
             if nodes.isEmpty {
                 VStack(spacing: 4) {
                     Text("所选时间段无代理节点流量记录")
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(TrafficTheme.secondaryInk)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 36)
@@ -677,7 +680,7 @@ struct AnalyticsWindowView: View {
                             HStack(spacing: 6) {
                                 Image(systemName: "server.rack")
                                     .font(.system(size: 11.5))
-                                    .foregroundStyle(TrafficTheme.totalAccent)
+                                    .foregroundStyle(TrafficTheme.ink)
                                 Text(node.displayName)
                                     .font(.system(size: 12.5, weight: .medium))
                                     .lineLimit(1)
@@ -691,16 +694,16 @@ struct AnalyticsWindowView: View {
                                 let subtitle = [node.groupName, node.type].filter { !$0.isEmpty }.joined(separator: " · ")
                                 Text(subtitle.isEmpty ? "Profile #\(node.profileId)" : subtitle)
                                     .font(.system(size: 10.5))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TrafficTheme.secondaryInk)
                                 Spacer()
                                 Text("↑\(TrafficFormatter.formatBytes(node.upload, mode: viewModel.settings.unitMode, compact: true))")
                                     .font(.system(size: 10))
                                     .monospacedDigit()
-                                    .foregroundStyle(TrafficTheme.uploadColor)
+                                    .foregroundStyle(TrafficTheme.uploadText)
                                 Text("↓\(TrafficFormatter.formatBytes(node.download, mode: viewModel.settings.unitMode, compact: true))")
                                     .font(.system(size: 10))
                                     .monospacedDigit()
-                                    .foregroundStyle(TrafficTheme.downloadColor)
+                                    .foregroundStyle(TrafficTheme.downloadText)
                             }
 
                             HStack(spacing: 8) {
@@ -711,7 +714,7 @@ struct AnalyticsWindowView: View {
                                 Text(TrafficFormatter.formatPercentage(node.share))
                                     .font(.system(size: 10.5, weight: .medium))
                                     .monospacedDigit()
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(TrafficTheme.secondaryInk)
                                     .frame(width: 42, alignment: .trailing)
                             }
                         }
@@ -751,18 +754,18 @@ struct AnalyticsWindowView: View {
                 Spacer(minLength: 0)
             }
             .font(.system(size: 11))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(TrafficTheme.secondaryInk)
 
             if let direct = report?.directTotals, direct.total > 0 {
                 Text("本时段已排除 Direct 直连流量：\(TrafficFormatter.formatBytes(direct.total, mode: viewModel.settings.unitMode))（↑\(TrafficFormatter.formatBytes(direct.upload, mode: viewModel.settings.unitMode, compact: true)) · ↓\(TrafficFormatter.formatBytes(direct.download, mode: viewModel.settings.unitMode, compact: true))），未计入上方代理总量、趋势与节点占比。")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(TrafficTheme.secondaryInk)
                     .monospacedDigit()
             }
 
             Text(viewModel.isDemo ? "当前为模拟数据，未连接本机 Throne 数据库。" : "代理统计来自 Throne 数据库。应用流量独立统计，不与节点总量相加。菜单栏实时网速来自全机物理网卡。")
                 .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(TrafficTheme.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)

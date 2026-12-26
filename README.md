@@ -19,7 +19,9 @@ swift run ThroneMonitor --demo
 <details>
 <summary>更多演示截图：快捷面板、设置、深色趋势图</summary>
 
-<img src="docs/screenshots/quick-panel-light.png" width="315" alt="菜单栏快捷面板，模拟数据">
+<img src="docs/screenshots/quick-panel-light.png" width="315" alt="浅色菜单栏快捷面板，模拟数据">
+<img src="docs/screenshots/quick-panel-dark.png" width="315" alt="深色菜单栏快捷面板，模拟数据">
+
 <img src="docs/screenshots/settings-light.png" width="460" alt="通用与显示，演示模式">
 
 ![今日流量趋势，深色显示，模拟数据](docs/screenshots/analytics-dark.png)

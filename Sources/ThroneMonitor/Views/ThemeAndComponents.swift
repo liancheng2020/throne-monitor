@@ -3,19 +3,32 @@ import AppKit
 import ThroneMonitorCore
 
 enum TrafficTheme {
-    static let uploadColor = adaptive(light: (0.42, 0.29, 0.74), dark: (0.76, 0.67, 1))
-    static let downloadColor = adaptive(light: (0.01, 0.43, 0.38), dark: (0.30, 0.87, 0.75))
-    static let totalAccent = Color.primary
+    static let panelBackground = adaptive(light: 0xF9F8F6, dark: 0x242422)
+    static let cardBackground = adaptive(light: 0xFFFEFB, dark: 0x30302D)
+    static let ink = adaptive(light: 0x272621, dark: 0xF5F3ED)
+    static let secondaryInk = adaptive(light: 0x686660, dark: 0xB7B5AE)
+    static let subtleBorder = ink.opacity(0.10)
+    static let connected = adaptive(light: 0x32835D, dark: 0x75CC98)
 
-    private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+    // The light palette needs stronger contrast for small text than for graphics.
+    static let uploadText = adaptive(light: 0x706F69, dark: 0xC2C1B9)
+    static let downloadText = adaptive(light: 0xB65331, dark: 0xF59F79)
+    static let uploadLine = adaptive(light: 0x83837D, dark: 0xC2C1B9)
+    static let downloadLine = adaptive(light: 0xD07049, dark: 0xF59F79)
+    static let downloadFill = Color(.sRGB, red: 245/255, green: 159/255, blue: 121/255).opacity(0.12)
+    static let downloadBar = adaptive(light: 0xC6633E, dark: 0xF59F79)
+    static let track = adaptive(light: 0xEAE9E5, dark: 0x42423E)
+    // Prominent buttons retain white labels in both appearances.
+    static let action = Color(.sRGB, red: 169/255, green: 75/255, blue: 44/255)
+
+    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
+            return NSColor(srgbRed: CGFloat(rgb >> 16) / 255,
+                           green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                           blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
         })
     }
-
-    static let cardBackground = Color(nsColor: .controlBackgroundColor)
-    static let subtleBorder = Color(nsColor: .separatorColor).opacity(0.6)
 }
 
 struct MonitorStatus: View {
@@ -34,44 +47,30 @@ struct MonitorStatus: View {
         if viewModel.isDemo {
             Label("演示数据", systemImage: "play.rectangle")
                 .font(.callout.weight(.medium))
-                .foregroundStyle(TrafficTheme.downloadColor)
+                .foregroundStyle(TrafficTheme.downloadText)
                 .help("模拟数据，不读取本机流量和代理状态")
         } else {
-            StatusPill(title: viewModel.throneStatus.statusText, symbol: "bolt.shield",
-                       isPositive: viewModel.throneStatus.isRunning,
-                       tooltip: throneTooltip)
-            StatusPill(title: viewModel.systemProxyStatus.isAnyEnabled ? "系统代理开启" : "系统代理关闭",
-                       symbol: "globe", isPositive: viewModel.systemProxyStatus.isAnyEnabled,
-                       tooltip: viewModel.systemProxyStatus.endpointSummary)
+            HStack(spacing: 14) {
+                status(viewModel.throneStatus.statusText, active: viewModel.throneStatus.isRunning)
+                    .help(throneTooltip)
+                status(viewModel.systemProxyStatus.isAnyEnabled ? "系统代理开启" : "系统代理关闭",
+                       active: viewModel.systemProxyStatus.isAnyEnabled)
+                    .help(viewModel.systemProxyStatus.endpointSummary)
+            }
         }
     }
-}
 
-struct StatusPill: View {
-    let title: String
-    let symbol: String
-    let isPositive: Bool
-    var tooltip: String? = nil
-
-    var body: some View {
-        HStack(spacing: 4) {
+    private func status(_ title: String, active: Bool) -> some View {
+        HStack(spacing: 5) {
             Circle()
-                .fill(isPositive ? Color.green : Color.secondary.opacity(0.6))
+                .fill(active ? TrafficTheme.connected : TrafficTheme.secondaryInk)
                 .frame(width: 6, height: 6)
-            Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
-        .background(
-            Capsule(style: .continuous)
-                .fill((isPositive ? Color.green : Color.secondary).opacity(0.12))
-        )
-        .foregroundStyle(isPositive ? Color.primary : Color.secondary)
-        .help(tooltip ?? title)
+        .foregroundStyle(TrafficTheme.secondaryInk)
     }
 }
 
@@ -158,7 +157,7 @@ struct DatabaseHealthBanner: View {
 
     private var tintColor: Color {
         switch health {
-        case .connected: return .green
+        case .connected: return TrafficTheme.connected
         case .permissionDenied, .schemaInvalid: return .orange
         case .missingFile, .unavailable: return .red
         }
@@ -178,13 +177,13 @@ struct ShareProgressBar: View {
 
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
-                    .fill(Color.primary.opacity(0.08))
+                    .fill(TrafficTheme.track)
                 HStack(spacing: 0) {
                     if downFill > 0 {
-                        Rectangle().fill(TrafficTheme.downloadColor.opacity(0.85)).frame(width: downFill)
+                        Rectangle().fill(TrafficTheme.downloadBar).frame(width: downFill)
                     }
                     if upFill > 0 {
-                        Rectangle().fill(TrafficTheme.uploadColor.opacity(0.85)).frame(width: upFill)
+                        Rectangle().fill(TrafficTheme.uploadLine).frame(width: upFill)
                     }
                 }
                 .clipShape(Capsule(style: .continuous))
@@ -211,14 +210,7 @@ struct DeltaBadge: View {
                 .font(.system(size: 10.5))
                 .foregroundStyle(.secondary)
         }
-        .foregroundStyle(color)
-    }
-
-    private var color: Color {
-        guard let ratio else { return .secondary }
-        if ratio > 0.0005 { return TrafficTheme.uploadColor }
-        if ratio < -0.0005 { return .green }
-        return .secondary
+        .foregroundStyle(TrafficTheme.ink)
     }
 }
 
