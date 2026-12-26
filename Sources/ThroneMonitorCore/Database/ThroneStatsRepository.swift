@@ -437,10 +437,9 @@ public actor ThroneStatsRepository {
             throw RepositoryError.permissionDenied(path: path)
         }
 
-        let uri = Self.makeReadOnlyURI(for: path)
         var db: OpaquePointer?
-        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX
-        let openRC = sqlite3_open_v2(uri, &db, flags, nil)
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX
+        let openRC = sqlite3_open_v2(path, &db, flags, nil)
         guard openRC == SQLITE_OK, let handle = db else {
             let msg = db.flatMap { String(cString: sqlite3_errmsg($0)) } ?? "sqlite3_open_v2 failed"
             if let db { sqlite3_close_v2(db) }
@@ -466,13 +465,6 @@ public actor ThroneStatsRepository {
             try? execSimple(db: handle, sql: "ROLLBACK;")
             throw error
         }
-    }
-
-    private static func makeReadOnlyURI(for path: String) -> String {
-        var encoded = path.replacingOccurrences(of: "%", with: "%25")
-        encoded = encoded.replacingOccurrences(of: "?", with: "%3F")
-        encoded = encoded.replacingOccurrences(of: "#", with: "%23")
-        return "file:\(encoded)?mode=ro"
     }
 
     private static func formatTimezoneOffset(_ tz: TimeZone, at date: Date) -> String {

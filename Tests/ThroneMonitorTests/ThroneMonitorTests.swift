@@ -373,6 +373,12 @@ final class ThroneMonitorTests: XCTestCase {
         XCTAssertNotEqual(before, after)
     }
 
+    func testDatabasePathWithURICharactersOpensReadOnly() async throws {
+        let dbURL = try createFixtureDB(named: "stats#query?.db", walMode: false)
+        let health = await ThroneStatsRepository(databasePath: dbURL.path).checkHealth()
+        XCTAssertTrue(health.isConnected, "Expected database path with URI characters to open read-only: \(health)")
+    }
+
     func testProxyNodeNamedDirectWithXrayVlessIsNotExcluded() async throws {
         // Regression test for v0.1.1 P1: name='Direct' with explicit protocol type='xrayvless' MUST remain PROXY.
         XCTAssertFalse(ThroneStatsRepository.isDirectProfile(profileId: 10, type: "xrayvless", name: "Direct"))
