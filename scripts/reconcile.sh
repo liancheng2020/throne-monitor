@@ -86,7 +86,7 @@ reconcile_one_db() {
     # 1. Independently verify node classification rules against sqlite3.
     local sql_profiles
     sql_profiles="$(
-        sqlite3 -readonly "file:${target_db}?mode=ro" "
+        sqlite3 -readonly "$target_db" "
             WITH all_profiles AS (
                 SELECT profile_id FROM config_meta
                 UNION
@@ -133,7 +133,7 @@ reconcile_one_db() {
 
         local sql_proxy sql_direct sql_app sql_node_ids sql_rows
         sql_proxy="$(
-            sqlite3 -readonly "file:${target_db}?mode=ro" "
+            sqlite3 -readonly "$target_db" "
                 SELECT COALESCE(SUM(up),0), COALESCE(SUM(down),0)
                 FROM (
                     SELECT c.up, c.down FROM config_traffic_hour c LEFT JOIN config_meta m ON m.profile_id = c.profile_id
@@ -145,7 +145,7 @@ reconcile_one_db() {
             "
         )"
         sql_direct="$(
-            sqlite3 -readonly "file:${target_db}?mode=ro" "
+            sqlite3 -readonly "$target_db" "
                 SELECT COALESCE(SUM(up),0), COALESCE(SUM(down),0)
                 FROM (
                     SELECT c.up, c.down FROM config_traffic_hour c LEFT JOIN config_meta m ON m.profile_id = c.profile_id
@@ -157,7 +157,7 @@ reconcile_one_db() {
             "
         )"
         sql_app="$(
-            sqlite3 -readonly "file:${target_db}?mode=ro" "
+            sqlite3 -readonly "$target_db" "
                 SELECT COALESCE(SUM(up),0), COALESCE(SUM(down),0)
                 FROM (
                     SELECT up, down FROM app_traffic_hour WHERE bucket_start >= ${start_ep} AND bucket_start < ${end_ep}
@@ -167,7 +167,7 @@ reconcile_one_db() {
             "
         )"
         sql_node_ids="$(
-            sqlite3 -readonly "file:${target_db}?mode=ro" "
+            sqlite3 -readonly "$target_db" "
                 SELECT DISTINCT profile_id FROM (
                     SELECT c.profile_id FROM config_traffic_hour c LEFT JOIN config_meta m ON m.profile_id = c.profile_id
                     WHERE c.bucket_start >= ${start_ep} AND c.bucket_start < ${end_ep} AND NOT ${DIRECT_PRED}
@@ -178,7 +178,7 @@ reconcile_one_db() {
             " | sort -n | paste -sd, -
         )"
         sql_rows="$(
-            sqlite3 -readonly "file:${target_db}?mode=ro" "
+            sqlite3 -readonly "$target_db" "
                 SELECT
                     (SELECT COUNT(*) FROM config_traffic_hour WHERE bucket_start >= ${start_ep} AND bucket_start < ${end_ep}) +
                     (SELECT COUNT(*) FROM config_traffic_minute WHERE bucket_start >= ${start_ep} AND bucket_start < ${end_ep}) +

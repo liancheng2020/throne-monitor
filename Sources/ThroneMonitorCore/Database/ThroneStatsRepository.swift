@@ -29,8 +29,9 @@ public struct DatabaseFileFingerprint: Equatable, Hashable, Sendable {
         let size: Int64
         let mtimeSec: Int
         let mtimeNsec: Int
+        let mode: UInt16
 
-        static let missing = FileStamp(exists: false, inode: 0, size: 0, mtimeSec: 0, mtimeNsec: 0)
+        static let missing = FileStamp(exists: false, inode: 0, size: 0, mtimeSec: 0, mtimeNsec: 0, mode: 0)
     }
 
     private let main: FileStamp
@@ -57,7 +58,8 @@ public struct DatabaseFileFingerprint: Equatable, Hashable, Sendable {
             inode: UInt64(st.st_ino),
             size: Int64(st.st_size),
             mtimeSec: st.st_mtimespec.tv_sec,
-            mtimeNsec: st.st_mtimespec.tv_nsec
+            mtimeNsec: st.st_mtimespec.tv_nsec,
+            mode: UInt16(st.st_mode)
         )
     }
 }
@@ -79,6 +81,19 @@ public actor ThroneStatsRepository {
         "config_meta",
         "app_meta"
     ]
+
+    private static let requiredColumns: [String: Set<String>] = [
+        "config_traffic_minute": ["bucket_start", "profile_id", "up", "down"],
+        "config_traffic_hour": ["bucket_start", "profile_id", "up", "down"],
+        "app_traffic_minute": ["bucket_start", "process_name", "up", "down"],
+        "app_traffic_hour": ["bucket_start", "process_name", "up", "down"],
+        "config_meta": ["profile_id", "name", "group_name", "type"],
+        "app_meta": ["process_name", "last_path"]
+    ]
+
+    private static let directWhitespace = CharacterSet.whitespacesAndNewlines.union(
+        CharacterSet(charactersIn: "\u{0085}\u{00A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}")
+    )
 
     private var databasePath: String
     nonisolated let demoTime: Date?
@@ -132,13 +147,17 @@ public actor ThroneStatsRepository {
     /// Swift mirror of `directProfilePredicateSQL` for deterministic classification and audit verification.
     public static func isDirectProfile(profileId: Int64, type: String?, name: String?) -> Bool {
         if profileId == -101 { return true }
-        let normalizedType = (type ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedType = normalizeDirectText(type)
         if normalizedType == "direct" { return true }
         if normalizedType.isEmpty {
-            let normalizedName = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let normalizedName = normalizeDirectText(name)
             return normalizedName == "direct"
         }
         return false
+    }
+
+    private static func normalizeDirectText(_ value: String?) -> String {
+        (value ?? "").trimmingCharacters(in: directWhitespace).lowercased()
     }
 
     public static func classifyProfile(profileId: Int64, type: String?, name: String?) -> ProfileClassification {
@@ -502,6 +521,38 @@ public actor ThroneStatsRepository {
         if !missing.isEmpty {
             throw RepositoryError.schemaInvalid(detail: "缺少数据表：\(missing.joined(separator: ", "))")
         }
+
+        var missingColumns: [String] = []
+        for table in Self.requiredColumns.keys.sorted() {
+            let pragma = "PRAGMA table_info(\"\(table)\");"
+            var columnStmt: OpaquePointer?
+            let columnRC = sqlite3_prepare_v2(db, pragma, -1, &columnStmt, nil)
+            guard columnRC == SQLITE_OK, let columnStmt else {
+                throw RepositoryError.sqliteFailure(code: columnRC, message: String(cString: sqlite3_errmsg(db)))
+            }
+            defer { sqlite3_finalize(columnStmt) }
+
+            var columns = Set<String>()
+            while true {
+                let stepRC = sqlite3_step(columnStmt)
+                if stepRC == SQLITE_ROW {
+                    if let cStr = sqlite3_column_text(columnStmt, 1) {
+                        columns.insert(String(cString: cStr))
+                    }
+                } else if stepRC == SQLITE_DONE {
+                    break
+                } else {
+                    throw RepositoryError.sqliteFailure(code: stepRC, message: String(cString: sqlite3_errmsg(db)))
+                }
+            }
+
+            for column in Self.requiredColumns[table, default: []].subtracting(columns).sorted() {
+                missingColumns.append("\(table).\(column)")
+            }
+        }
+        if !missingColumns.isEmpty {
+            throw RepositoryError.schemaInvalid(detail: "缺少数据字段：\(missingColumns.joined(separator: ", "))")
+        }
     }
 
     // MARK: - SQLite Query Helpers
@@ -659,7 +710,7 @@ public actor ThroneStatsRepository {
                 WHERE c.bucket_start >= ?1 AND c.bucket_start < ?2
                   AND NOT \(directPred)
                 UNION ALL
-                SELECT (c.bucket_start / 3600) * 3600 AS hr_bucket, c.up, c.down
+                SELECT c.bucket_start AS hr_bucket, c.up, c.down
                 FROM config_traffic_minute c
                 LEFT JOIN config_meta m ON m.profile_id = c.profile_id
                 WHERE c.bucket_start >= ?1 AND c.bucket_start < ?2
@@ -669,7 +720,7 @@ public actor ThroneStatsRepository {
             ORDER BY hr_bucket ASC;
             """
             let raw = try queryBuckets(db: db, sql: sql, start: window.startEpoch, end: window.endEpoch)
-            return fillHourBuckets(raw: raw, window: window, now: now)
+            return fillHourBuckets(raw: raw, window: window, now: now, calendar: calendar)
 
         case .day:
             // Preserve exact bucket_start (do NOT floor minute buckets to UTC hours) so
@@ -752,23 +803,40 @@ public actor ThroneStatsRepository {
         return points
     }
 
-    private func fillHourBuckets(raw: [(Int64, Int64, Int64)], window: TimeWindow, now: Date) -> [TrafficBucketPoint] {
+    private func fillHourBuckets(
+        raw: [(Int64, Int64, Int64)],
+        window: TimeWindow,
+        now: Date,
+        calendar: Calendar
+    ) -> [TrafficBucketPoint] {
         if raw.isEmpty { return [] }
         var dict: [Int64: (Int64, Int64)] = [:]
         dict.reserveCapacity(raw.count)
         for (ts, up, down) in raw {
-            dict[ts] = (up, down)
+            let date = Date(timeIntervalSince1970: Double(ts))
+            let localHourStart = calendarStartOfHour(date, calendar: calendar)
+            let key = Int64(localHourStart.timeIntervalSince1970)
+            let existing = dict[key] ?? (0, 0)
+            dict[key] = (existing.0 + up, existing.1 + down)
         }
-        let nowHourEnd = (Int64(now.timeIntervalSince1970) / 3600) * 3600 + 3600
+        let nowHourStart = calendarStartOfHour(now, calendar: calendar)
+        let nowHourEnd = Int64((calendar.date(byAdding: .hour, value: 1, to: nowHourStart) ?? nowHourStart).timeIntervalSince1970)
         let effectiveEnd = min(window.endEpoch, max(nowHourEnd, (raw.last?.0 ?? window.startEpoch) + 3600))
         var points: [TrafficBucketPoint] = []
-        var cursor = (window.startEpoch / 3600) * 3600
-        while cursor < effectiveEnd {
-            let pair = dict[cursor] ?? (0, 0)
-            points.append(TrafficBucketPoint(timestamp: Date(timeIntervalSince1970: Double(cursor)), upload: pair.0, download: pair.1))
-            cursor += 3600
+        var cursor = calendarStartOfHour(Date(timeIntervalSince1970: Double(window.startEpoch)), calendar: calendar)
+        while cursor.timeIntervalSince1970 < Double(effectiveEnd) {
+            let key = Int64(cursor.timeIntervalSince1970)
+            let pair = dict[key] ?? (0, 0)
+            points.append(TrafficBucketPoint(timestamp: cursor, upload: pair.0, download: pair.1))
+            guard let next = calendar.date(byAdding: .hour, value: 1, to: cursor) else { break }
+            cursor = next
         }
         return points
+    }
+
+    private func calendarStartOfHour(_ date: Date, calendar: Calendar) -> Date {
+        let components = calendar.dateComponents([.year, .month, .day, .hour], from: date)
+        return calendar.date(from: components) ?? date
     }
 
     private func fillDayBuckets(
@@ -926,8 +994,15 @@ public actor ThroneStatsRepository {
         LEFT JOIN app_meta m ON m.process_name = a.process_name
         ORDER BY (a.up + a.down) DESC, a.process_name ASC;
         """
+        let rowSQL: String
+        if limit != nil {
+            rowSQL = sql.replacingOccurrences(of: "ORDER BY (a.up + a.down) DESC, a.process_name ASC;",
+                                              with: "ORDER BY (a.up + a.down) DESC, a.process_name ASC LIMIT ?3;")
+        } else {
+            rowSQL = sql
+        }
         var stmt: OpaquePointer?
-        let rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
+        let rc = sqlite3_prepare_v2(db, rowSQL, -1, &stmt, nil)
         guard rc == SQLITE_OK, let stmt else {
             throw RepositoryError.sqliteFailure(code: rc, message: String(cString: sqlite3_errmsg(db)))
         }
@@ -935,10 +1010,11 @@ public actor ThroneStatsRepository {
 
         sqlite3_bind_int64(stmt, 1, start)
         sqlite3_bind_int64(stmt, 2, end)
+        if let limit {
+            sqlite3_bind_int(stmt, 3, Int32(limit))
+        }
 
         var raw: [(proc: String, path: String?, up: Int64, down: Int64)] = []
-        var totalUp: Int64 = 0
-        var totalDown: Int64 = 0
 
         while true {
             let stepRC = sqlite3_step(stmt)
@@ -947,8 +1023,6 @@ public actor ThroneStatsRepository {
                 let path = Self.columnText(stmt, 1)
                 let up = sqlite3_column_int64(stmt, 2)
                 let down = sqlite3_column_int64(stmt, 3)
-                totalUp += max(0, up)
-                totalDown += max(0, down)
                 raw.append((proc, path.isEmpty ? nil : path, up, down))
             } else if stepRC == SQLITE_DONE {
                 break
@@ -957,11 +1031,10 @@ public actor ThroneStatsRepository {
             }
         }
 
-        let totals = TrafficTotals(upload: totalUp, download: totalDown)
+        let totals = try queryAppTotals(db: db, start: start, end: end)
         let denom = Double(max(1, totals.total))
-        let slice = limit.map { Array(raw.prefix($0)) } ?? raw
 
-        let rows = slice.map { item -> AppTrafficRow in
+        let rows = raw.map { item -> AppTrafficRow in
             let display = item.proc.isEmpty ? "未知进程" : item.proc
             let share = totals.total > 0 ? Double(max(0, item.up) + max(0, item.down)) / denom : 0.0
             return AppTrafficRow(

@@ -94,7 +94,7 @@ public final class MonitorViewModel {
     @ObservationIgnored private var speedLoopTask: Task<Void, Never>?
     @ObservationIgnored private var statsLoopTask: Task<Void, Never>?
     @ObservationIgnored private var summaryLoadTask: Task<Void, Never>?
-    @ObservationIgnored private var analyticsLoadTask: Task<Void, Never>?
+    @ObservationIgnored private var analyticsDebounceTask: Task<Void, Never>?
     @ObservationIgnored private var todayLoadTask: Task<Void, Never>?
     @ObservationIgnored private var connectionTestTask: Task<Void, Never>?
     @ObservationIgnored private var pathSwitchTask: Task<Void, Never>?
@@ -250,8 +250,8 @@ public final class MonitorViewModel {
                 reloadAnalytics(silent: matchesKey)
             }
         } else {
-            analyticsLoadTask?.cancel()
-            analyticsLoadTask = nil
+            analyticsDebounceTask?.cancel()
+            analyticsDebounceTask = nil
             isLoadingAnalytics = false
             hasRequestedAnalytics = false
         }
@@ -301,7 +301,7 @@ public final class MonitorViewModel {
         selectedGranularity = window.recommendedGranularity
         analyticsReport = nil
         lastAnalyticsFingerprint = nil
-        reloadAnalytics()
+        reloadAnalytics(debounce: true)
     }
 
     public func selectGranularity(_ granularity: ChartGranularity) {
@@ -309,7 +309,7 @@ public final class MonitorViewModel {
         selectedGranularity = granularity
         analyticsReport = nil
         lastAnalyticsFingerprint = nil
-        reloadAnalytics()
+        reloadAnalytics(debounce: true)
     }
 
     public func applyCustomDateRange(start: Date, end: Date) {
@@ -322,12 +322,12 @@ public final class MonitorViewModel {
         selectedGranularity = currentWindow.recommendedGranularity
         analyticsReport = nil
         lastAnalyticsFingerprint = nil
-        reloadAnalytics()
+        reloadAnalytics(debounce: true)
     }
 
-    public func reloadAnalytics(silent: Bool = false) {
+    public func reloadAnalytics(silent: Bool = false, debounce: Bool = false) {
         hasRequestedAnalytics = true
-        analyticsLoadTask?.cancel()
+        analyticsDebounceTask?.cancel()
         analyticsRequestSeq &+= 1
         let gen = dataSourceGeneration
         let seq = analyticsRequestSeq
@@ -355,7 +355,11 @@ public final class MonitorViewModel {
             isLoadingAnalytics = true
         }
 
-        analyticsLoadTask = Task { [weak self] in
+        analyticsDebounceTask = Task { [weak self] in
+            if debounce {
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                guard !Task.isCancelled else { return }
+            }
             guard let self else { return }
             let wasDisconnected = !self.databaseHealth.isConnected
             let preFingerprint = DatabaseFileFingerprint.capture(for: targetPath)
@@ -657,8 +661,8 @@ public final class MonitorViewModel {
     private func cancelAllDatabaseTasks() {
         summaryLoadTask?.cancel()
         summaryLoadTask = nil
-        analyticsLoadTask?.cancel()
-        analyticsLoadTask = nil
+        analyticsDebounceTask?.cancel()
+        analyticsDebounceTask = nil
         todayLoadTask?.cancel()
         todayLoadTask = nil
         connectionTestTask?.cancel()

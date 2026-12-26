@@ -10,6 +10,12 @@ enum TrafficTheme {
     static let subtleBorder = ink.opacity(0.10)
     static let connected = adaptive(light: 0x32835D, dark: 0x75CC98)
 
+    static let footerTime = adaptive(light: 0x85837D, dark: 0xA5A39C)
+    static let quitIcon = adaptive(light: 0x686660, dark: 0xC2C1B9)
+    static let quitBackground = adaptive(light: 0xEAE9E5, dark: 0x383835)
+    static let quitHoverIcon = adaptive(light: 0xC44536, dark: 0xFF9287)
+    static let quitHoverBackground = adaptive(light: 0xFCE8E6, dark: 0x503432)
+
     // The light palette needs stronger contrast for small text than for graphics.
     static let uploadText = adaptive(light: 0x706F69, dark: 0xC2C1B9)
     static let downloadText = adaptive(light: 0xB65331, dark: 0xF59F79)

@@ -7,6 +7,7 @@ struct QuickPanelView: View {
     let onOpenAnalytics: (TimeRangePreset?) -> Void
     let onOpenSettings: () -> Void
     let onQuit: () -> Void
+    @State private var isQuitHovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -465,19 +466,30 @@ struct QuickPanelView: View {
 
             Spacer()
 
-            if let updated = viewModel.quickSummary?.fetchedAt {
-                Text(DateFormatting.timeOnly.string(from: updated))
-                    .font(.system(size: 10))
-                    .monospacedDigit()
-                    .foregroundStyle(TrafficTheme.secondaryInk)
-            }
+            HStack(spacing: 10) {
+                if let updated = viewModel.quickSummary?.fetchedAt {
+                    Text(DateFormatting.timeOnly.string(from: updated))
+                        .font(.system(size: 10.5))
+                        .monospacedDigit()
+                        .foregroundStyle(TrafficTheme.footerTime)
+                }
 
-            Button("退出") {
-                onQuit()
+                Button(action: onQuit) {
+                    Image(systemName: "power")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(isQuitHovered ? TrafficTheme.quitHoverIcon : TrafficTheme.quitIcon)
+                        .frame(width: 28, height: 26)
+                        .background(
+                            isQuitHovered ? TrafficTheme.quitHoverBackground : TrafficTheme.quitBackground,
+                            in: RoundedRectangle(cornerRadius: 6)
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { isQuitHovered = $0 }
+                .accessibilityLabel("退出 Throne Monitor")
+                .help("退出 Throne Monitor")
             }
-            .controlSize(.small)
-            .buttonStyle(.borderless)
-            .foregroundStyle(TrafficTheme.secondaryInk)
         }
     }
 }

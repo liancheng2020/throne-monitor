@@ -301,6 +301,78 @@ final class ThroneMonitorTests: XCTestCase {
         XCTAssertEqual(fixed.direct, TrafficTotals(upload: 26777, download: 28888))
     }
 
+    func testHourSeriesUsesLocalCalendarHourBoundaries() async throws {
+        let cal = makeCalendar(gmtOffsetSeconds: 5 * 3600 + 30 * 60)
+        let localDay = cal.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 0))!
+        let bucket = Int64(localDay.addingTimeInterval(30 * 60).timeIntervalSince1970)
+        let dbURL = try createFixtureDB(seedSQL: """
+            INSERT INTO config_meta VALUES (1, 'NodeIST', 'Default', 'xrayvless', '', 0, 0);
+            INSERT INTO config_traffic_minute VALUES (\(bucket), 1, 300, 400);
+        """)
+        let end = cal.date(byAdding: .day, value: 1, to: localDay)!
+        let window = TimeWindow(
+            preset: .custom,
+            start: localDay,
+            end: end,
+            previousStart: cal.date(byAdding: .day, value: -1, to: localDay)!,
+            previousEnd: localDay,
+            label: "本地日",
+            previousLabel: "前一日",
+            recommendedGranularity: .hour
+        )
+        let report = try await ThroneStatsRepository(databasePath: dbURL.path)
+            .fetchAnalyticsReport(window: window, requestedGranularity: .hour, now: end, calendar: cal)
+
+        XCTAssertEqual(report.totals, TrafficTotals(upload: 300, download: 400))
+        XCTAssertEqual(report.series.first?.timestamp, localDay)
+        XCTAssertEqual(report.series.reduce(0) { $0 + $1.total }, report.totals.total)
+    }
+
+    func testSchemaColumnValidationRejectsIncompatibleDatabase() async throws {
+        let dbURL = try createFixtureDB()
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(dbURL.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        XCTAssertEqual(sqlite3_exec(db, "ALTER TABLE config_meta RENAME COLUMN group_name TO renamed_group", nil, nil, nil), SQLITE_OK)
+
+        let health = await ThroneStatsRepository(databasePath: dbURL.path).checkHealth()
+        guard case .schemaInvalid(let detail) = health else {
+            return XCTFail("Expected schemaInvalid, got \(health)")
+        }
+        XCTAssertTrue(detail.contains("config_meta.group_name"))
+    }
+
+    func testDirectClassificationMatchesUnicodeWhitespaceRule() async throws {
+        let nbsp = "\u{00A0}"
+        let dbURL = try createFixtureDB(seedSQL: """
+            INSERT INTO config_meta VALUES (9, 'Node', 'Default', '\(nbsp)direct\(nbsp)', '', 0, 0);
+            INSERT INTO config_traffic_minute VALUES (1798171200, 9, 300, 400);
+        """)
+        XCTAssertTrue(ThroneStatsRepository.isDirectProfile(profileId: 9, type: "\(nbsp)direct\(nbsp)", name: "Node"))
+
+        let cal = makeUTC8Calendar()
+        let now = Date(timeIntervalSince1970: 1798171200)
+        let report = try await ThroneStatsRepository(databasePath: dbURL.path)
+            .fetchAnalyticsReport(
+                window: TimeWindow.make(preset: .today, now: now, calendar: cal),
+                requestedGranularity: .minute,
+                now: now,
+                calendar: cal
+            )
+        XCTAssertEqual(report.totals, .zero)
+        XCTAssertEqual(report.directTotals, TrafficTotals(upload: 300, download: 400))
+    }
+
+    func testDatabaseFingerprintChangesWhenReadPermissionChanges() throws {
+        let dbURL = try createFixtureDB(named: "fingerprint-permissions.db", walMode: false)
+        let before = try XCTUnwrap(DatabaseFileFingerprint.capture(for: dbURL.path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: dbURL.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: dbURL.path) }
+
+        let after = try XCTUnwrap(DatabaseFileFingerprint.capture(for: dbURL.path))
+        XCTAssertNotEqual(before, after)
+    }
+
     func testProxyNodeNamedDirectWithXrayVlessIsNotExcluded() async throws {
         // Regression test for v0.1.1 P1: name='Direct' with explicit protocol type='xrayvless' MUST remain PROXY.
         XCTAssertFalse(ThroneStatsRepository.isDirectProfile(profileId: 10, type: "xrayvless", name: "Direct"))
