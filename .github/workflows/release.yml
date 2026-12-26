@@ -1,0 +1,53 @@
+name: macOS release draft
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate tag
+        run: test "$GITHUB_REF_NAME" = "v$(bash scripts/build-app.sh --version)"
+      - run: swift test
+      - run: bash scripts/reconcile.sh --synthetic
+      - run: bash scripts/package-dmg.sh
+      - run: bash scripts/test-release.sh
+      - name: Prepare draft notes
+        run: bash scripts/release-notes.sh "$GITHUB_REF_NAME" > build/release/notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-draft
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            build/release/ThroneMonitor-*-universal-adhoc.dmg
+            build/release/ThroneMonitor-*-universal-adhoc.dmg.sha256
+            build/release/notes.md
+
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-draft
+      - name: Create draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="ThroneMonitor-${GITHUB_REF_NAME#v}-universal-adhoc.dmg"
+          sha256sum -c "$name.sha256"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --title "Throne Monitor $GITHUB_REF_NAME" \
+            --notes-file notes.md "$name" "$name.sha256"

@@ -5,17 +5,34 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="ThroneMonitor"
 DISPLAY_NAME="Throne Monitor"
 BUNDLE_ID="com.local.thronemonitor"
-VERSION="0.1.2"
-BUILD_NUMBER="3"
+VERSION="0.1.3"
+BUILD_NUMBER="4"
 
 cd "$ROOT_DIR"
 
-echo "==> Building release binaries..."
-swift build -c release --product ThroneMonitor
-swift build -c release --product ThroneMonitorAudit
+case "$*" in
+    --version) echo "$VERSION"; exit 0 ;;
+    "") OUTPUT="$ROOT_DIR/build" ;;
+    --universal) OUTPUT="$ROOT_DIR/build/universal" ;;
+    *) echo "Usage: bash scripts/build-app.sh [--version|--universal]" >&2; exit 1 ;;
+esac
 
-BIN_DIR="$(swift build -c release --show-bin-path)"
-APP_DIR="$ROOT_DIR/build/${APP_NAME}.app"
+echo "==> Building release binaries..."
+if [[ -n "$*" ]]; then
+    slices=()
+    for arch in arm64 x86_64; do
+        # Swift Build may otherwise reuse the same Products/Release path.
+        opts=(-c release --arch "$arch" --scratch-path "$ROOT_DIR/.build/dist-$arch")
+        swift build "${opts[@]}" --product "$APP_NAME"
+        slices+=("$(swift build "${opts[@]}" --show-bin-path)/$APP_NAME")
+    done
+else
+    swift build -c release --product "$APP_NAME"
+    swift build -c release --product ThroneMonitorAudit
+    BIN_DIR="$(swift build -c release --show-bin-path)"
+fi
+
+APP_DIR="$OUTPUT/${APP_NAME}.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
@@ -23,11 +40,20 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
-cp "$BIN_DIR/$APP_NAME" "$MACOS_DIR/$APP_NAME"
+if [[ -n "$*" ]]; then
+    lipo -create "${slices[@]}" -output "$MACOS_DIR/$APP_NAME"
+    strip -S "$MACOS_DIR/$APP_NAME"
+    case "$(lipo -archs "$MACOS_DIR/$APP_NAME")" in
+        "arm64 x86_64"|"x86_64 arm64") ;;
+        *) echo "Expected an arm64 + x86_64 binary" >&2; exit 1 ;;
+    esac
+else
+    cp "$BIN_DIR/$APP_NAME" "$MACOS_DIR/$APP_NAME"
+fi
 chmod +x "$MACOS_DIR/$APP_NAME"
 
 echo "==> Generating macOS AppIcon.icns..."
-ICONSET_DIR="$ROOT_DIR/build/AppIcon.iconset"
+ICONSET_DIR="$OUTPUT/AppIcon.iconset"
 rm -rf "$ICONSET_DIR"
 mkdir -p "$ICONSET_DIR"
 
@@ -143,7 +169,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 PLIST
 
 echo "==> Ad-hoc signing ${APP_DIR}..."
-codesign --force --deep --sign - "$APP_DIR"
+codesign --force --sign - "$APP_DIR"
+codesign --verify --strict --all-architectures "$APP_DIR"
 
 echo "==> Built successfully: $APP_DIR"
 ls -lh "$MACOS_DIR/$APP_NAME"

@@ -1,10 +1,20 @@
 # Throne Monitor
 
-[English](README.en.md) · [贡献指南](CONTRIBUTING.md) · [隐私与安全](SECURITY.md) · [MIT](LICENSE)
+[English](README.en.md) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [隐私与安全](SECURITY.md) · [MIT](LICENSE)
 
-**v0.1.2 · macOS 14+ · Swift 6**。独立开发的 macOS 菜单栏工具，不隶属于 Throne。查看全机上下行网速、Throne 代理用量、节点占比和应用排行。数据保留在本机，不需要管理员权限或第三方服务。
+**v0.1.3 · macOS 14+ · Apple Silicon / Intel**。独立开发的 macOS 菜单栏工具，不隶属于 Throne。查看全机上下行网速、Throne 代理用量、节点占比和应用排行。数据保留在本机，不需要管理员权限或第三方服务。
 
 ![近七天代理流量与应用排行，使用模拟数据](docs/screenshots/analytics-light.png)
+
+## 安装
+
+如 [Releases](https://github.com/liancheng2020/throne-monitor/releases) 有标记为 `notarized` 的正式包，下载 DMG 和对应的 `.dmg.sha256` 到同一目录。在该目录中运行（以 v0.1.3 为例）：
+
+```bash
+shasum -a 256 -c ThroneMonitor-0.1.3-universal-notarized.dmg.sha256
+```
+
+确认输出为 `OK` 后退出旧版，打开 DMG，将应用拖到「应用程序」，推出磁盘后再启动。入口在菜单栏。校验失败请勿安装。仅有 `adhoc` 测试包或系统阻止打开时，建议按下文从源码构建，不要关闭系统安全保护。
 
 ## 先试用，无需 Throne
 
@@ -31,7 +41,7 @@ swift run ThroneMonitor --demo
 ## 使用本机数据
 
 1. 确认 Throne 已生成统计数据库。默认路径为 `~/Library/Preferences/Throne/config/throne_stats.db`。
-2. 退出演示实例，在仓库根目录构建并启动：
+2. 已安装的用户直接启动应用。源码用户退出演示实例，在仓库根目录构建并启动：
 
    ```bash
    bash scripts/build-app.sh
@@ -40,7 +50,7 @@ swift run ThroneMonitor --demo
 
 3. 从菜单栏打开快捷面板。路径不同时进入「设置 → 数据源」选择统计库并检测连接。无代理统计时仍可查看全机网速。
 
-本版本提供源码和本地构建脚本，生成的应用仅使用本地 ad-hoc 签名，未经过 Developer ID 签名或 Apple 公证。没有附带 DMG。
+本机构建使用 ad-hoc 签名。运行 `bash scripts/package-dmg.sh` 可在 `build/release/` 生成双架构测试包和校验文件。正式签名、公证和发布步骤见[发布指南](docs/RELEASE.md)。
 
 ## 如何读数
 

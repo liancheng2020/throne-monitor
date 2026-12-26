@@ -1,10 +1,20 @@
 # Throne Monitor
 
-[简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
+[简体中文](README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-**v0.1.2 · macOS 14+ · Swift 6**. An independent, unofficial menu bar utility for Throne. View system-wide network speeds, proxy usage, per-node totals and app rankings. The interface is currently in Simplified Chinese.
+**v0.1.3 · macOS 14+ · Apple Silicon / Intel**. An independent, unofficial menu bar utility for Throne. View system-wide network speeds, proxy usage, per-node totals and app rankings. The interface is currently in Simplified Chinese.
 
 ![Seven days of simulated traffic](docs/screenshots/analytics-light.png)
+
+## Install
+
+When a `notarized` DMG is available on [Releases](https://github.com/liancheng2020/throne-monitor/releases), download it and its matching checksum to the same folder. In that folder, verify the download (v0.1.3 example):
+
+```bash
+shasum -a 256 -c ThroneMonitor-0.1.3-universal-notarized.dmg.sha256
+```
+
+Only proceed on `OK`. Quit the previous version, open the DMG, drag the app to Applications, eject the volume and launch the app from Applications. Look in the menu bar. If only an `adhoc` test build is available or macOS blocks the app, build from source rather than disabling security protections.
 
 ## Try it without Throne
 
@@ -25,7 +35,7 @@ bash scripts/build-app.sh
 open build/ThroneMonitor.app
 ```
 
-Open the menu bar panel. The default database is `~/Library/Preferences/Throne/config/throne_stats.db`. Choose **设置 → 数据源** to change it. The build produces a locally ad-hoc signed app, not a notarized DMG.
+Open the menu bar panel. The default database is `~/Library/Preferences/Throne/config/throne_stats.db`. Choose **设置 → 数据源** to change it. To build a universal ad-hoc test DMG and checksum in `build/release/`, run `bash scripts/package-dmg.sh`. See the [release guide](docs/RELEASE.md) for signing and notarization.
 
 - Menu bar speeds measure system-wide physical network interfaces, not proxy speeds. Proxy rates are minute averages; samples older than three minutes are marked historical.
 - Proxy totals exclude Direct traffic. App rankings are a separate dimension and must not be added to node totals. The current schema assumes hourly archives and remaining minute rows are disjoint. Figures may differ from billing records.

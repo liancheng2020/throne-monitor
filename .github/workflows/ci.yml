@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,3 +27,7 @@ jobs:
           bash scripts/build-app.sh
           codesign --verify --strict build/ThroneMonitor.app
           cmp LICENSE build/ThroneMonitor.app/Contents/Resources/LICENSE
+      - name: Check universal DMG and release guards
+        run: |
+          bash scripts/package-dmg.sh
+          bash scripts/test-release.sh
