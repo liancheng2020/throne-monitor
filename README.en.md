@@ -8,13 +8,23 @@
 
 ## Install
 
-When a `notarized` DMG is available on [Releases](https://github.com/liancheng2020/throne-monitor/releases), download it and its matching checksum to the same folder. In that folder, verify the download (v0.1.3 example):
+Download the universal `adhoc` DMG and the matching `.dmg.sha256` file from the same [GitHub Release](https://github.com/liancheng2020/throne-monitor/releases). No Xcode installation is required.
+
+**v0.1.3 is ad-hoc signed, without a Developer ID signature or Apple notarization.** macOS may block the first launch. SHA-256 verifies file integrity, not the developer's identity.
+
+Open Terminal in the download folder and verify the files (v0.1.3 example):
 
 ```bash
-shasum -a 256 -c ThroneMonitor-0.1.3-universal-notarized.dmg.sha256
+shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
 ```
 
-Only proceed on `OK`. Quit the previous version, open the DMG, drag the app to Applications, eject the volume and launch the app from Applications. Look in the menu bar. If only an `adhoc` test build is available or macOS blocks the app, build from source rather than disabling security protections.
+Only proceed on `OK`. Quit the previous version, open the DMG, drag ThroneMonitor to Applications, eject the volume and launch the app from Applications. Look in the menu bar.
+
+### Installation FAQ
+
+- **Developer cannot be verified?** Only if you trust the source, the checksum matches and there is no sign of tampering, try launching once, then go to **System Settings → Privacy & Security**. Find Throne Monitor, select **Open Anyway** and confirm. See [Apple Support](https://support.apple.com/en-us/102445).
+- **No Open Anyway button?** Managed devices may restrict this option. Contact your administrator or build from source below. Do not disable system security protections.
+- **Checksum mismatch, damaged app or malware warning?** Stop. Do not override the warning. Check the source, version and checksum, and report persistent problems.
 
 ## Try it without Throne
 
@@ -35,7 +45,7 @@ bash scripts/build-app.sh
 open build/ThroneMonitor.app
 ```
 
-Open the menu bar panel. The default database is `~/Library/Preferences/Throne/config/throne_stats.db`. Choose **设置 → 数据源** to change it. To build a universal ad-hoc test DMG and checksum in `build/release/`, run `bash scripts/package-dmg.sh`. See the [release guide](docs/RELEASE.md) for signing and notarization.
+Open the menu bar panel. The default database is `~/Library/Preferences/Throne/config/throne_stats.db`. Choose **设置 → 数据源** to change it. To build a universal ad-hoc DMG and checksum in `build/release/`, run `bash scripts/package-dmg.sh`. See the [release guide](docs/RELEASE.md) for distribution and optional notarization.
 
 - Menu bar speeds measure system-wide physical network interfaces, not proxy speeds. Proxy rates are minute averages; samples older than three minutes are marked historical.
 - Proxy totals exclude Direct traffic. App rankings are a separate dimension and must not be added to node totals. The current schema assumes hourly archives and remaining minute rows are disjoint. Figures may differ from billing records.

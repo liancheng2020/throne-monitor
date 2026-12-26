@@ -132,15 +132,6 @@ struct AnalyticsWindowView: View {
 
         return HStack(spacing: 12) {
             kpiCard(
-                title: "代理总流量",
-                symbol: "arrow.up.arrow.down.circle.fill",
-                color: TrafficTheme.ink,
-                value: report != nil ? TrafficFormatter.formatBytes(totals.total, mode: viewModel.settings.unitMode) : "--",
-                delta: report?.totalDeltaRatio,
-                prevLabel: prevLabel,
-                prevValue: report != nil ? TrafficFormatter.formatBytes(prev.total, mode: viewModel.settings.unitMode) : nil
-            )
-            kpiCard(
                 title: "上传流量",
                 symbol: "arrow.up.circle.fill",
                 color: TrafficTheme.uploadLine,
@@ -157,6 +148,15 @@ struct AnalyticsWindowView: View {
                 delta: report?.downloadDeltaRatio,
                 prevLabel: prevLabel,
                 prevValue: report != nil ? TrafficFormatter.formatBytes(prev.download, mode: viewModel.settings.unitMode) : nil
+            )
+            kpiCard(
+                title: "代理总流量",
+                symbol: "arrow.up.arrow.down.circle.fill",
+                color: TrafficTheme.ink,
+                value: report != nil ? TrafficFormatter.formatBytes(totals.total, mode: viewModel.settings.unitMode) : "--",
+                delta: report?.totalDeltaRatio,
+                prevLabel: prevLabel,
+                prevValue: report != nil ? TrafficFormatter.formatBytes(prev.total, mode: viewModel.settings.unitMode) : nil
             )
         }
     }
@@ -236,8 +236,8 @@ struct AnalyticsWindowView: View {
                 Spacer()
 
                 HStack(spacing: 12) {
-                    legendItem(label: "↓ 下载", color: TrafficTheme.downloadLine)
                     legendItem(label: "↑ 上传", color: TrafficTheme.uploadLine)
+                    legendItem(label: "↓ 下载", color: TrafficTheme.downloadLine)
                 }
                 .padding(.trailing, 6)
 
@@ -344,17 +344,17 @@ struct AnalyticsWindowView: View {
                 ForEach(series) { point in
                     BarMark(
                         x: .value("时间", point.timestamp, unit: .day),
-                        y: .value("下载", Double(point.download))
-                    )
-                    .foregroundStyle(TrafficTheme.downloadBar)
-                    .position(by: .value("方向", "下载"))
-
-                    BarMark(
-                        x: .value("时间", point.timestamp, unit: .day),
                         y: .value("上传", Double(point.upload))
                     )
                     .foregroundStyle(TrafficTheme.uploadLine)
                     .position(by: .value("方向", "上传"))
+
+                    BarMark(
+                        x: .value("时间", point.timestamp, unit: .day),
+                        y: .value("下载", Double(point.download))
+                    )
+                    .foregroundStyle(TrafficTheme.downloadBar)
+                    .position(by: .value("方向", "下载"))
                 }
             } else {
                 ForEach(series) { point in

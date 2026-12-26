@@ -21,6 +21,9 @@ entry="## [$version] - 2025-01-01"
 printf '## [Unreleased]\n- pending\n%s\n- included\n## [0.0.0]\n- previous\n' "$entry" > CHANGELOG.md
 notes="$(bash scripts/release-notes.sh "v$version")"
 [[ "$notes" == *"- included"* && "$notes" != *pending* && "$notes" != *previous* ]]
+[[ "$notes" == *"未经 Developer ID 签名或 Apple 公证"* && "$notes" == *"not Apple-notarized"* ]]
+[[ "$notes" == *"shasum -a 256 -c $name.sha256"* && "$notes" == *"$(cat "build/release/$name.sha256")"* ]]
+[[ "$notes" == *"/blob/v$version/README.md#安装"* && "$notes" == *"/blob/v$version/README.en.md#installation-faq"* ]]
 expect_failure "v$version-rc1" "wrong tag"
 printf '%s\n' "$entry" >> CHANGELOG.md
 expect_failure "v$version" "duplicate entry"
@@ -29,6 +32,9 @@ expect_failure "v$version" "empty entry"
 printf '## [Unreleased]\n- pending\n' > CHANGELOG.md
 expect_failure "v$version" "missing version"
 printf '%s\n- included\n' "$entry" > CHANGELOG.md
+mv "build/release/$name.sha256" original.sha256
+expect_failure "v$version" "missing checksum"
+mv original.sha256 "build/release/$name.sha256"
 printf 'modified' >> "build/release/$name"
 expect_failure "v$version" "damaged image"
 echo "Release guard checks passed"

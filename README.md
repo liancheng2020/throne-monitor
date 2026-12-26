@@ -8,13 +8,23 @@
 
 ## 安装
 
-如 [Releases](https://github.com/liancheng2020/throne-monitor/releases) 有标记为 `notarized` 的正式包，下载 DMG 和对应的 `.dmg.sha256` 到同一目录。在该目录中运行（以 v0.1.3 为例）：
+从项目的 [GitHub Releases](https://github.com/liancheng2020/throne-monitor/releases) 下载同一版本的 `universal-adhoc.dmg` 和对应的 `.dmg.sha256` 到同一目录。无需安装 Xcode。
+
+**v0.1.3 使用 ad-hoc 签名，未经 Developer ID 签名或 Apple 公证。** macOS 首次启动时可能拦截。SHA-256 用于核对文件内容，不能证明开发者身份。
+
+在下载目录打开终端，执行（以 v0.1.3 为例）：
 
 ```bash
-shasum -a 256 -c ThroneMonitor-0.1.3-universal-notarized.dmg.sha256
+shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
 ```
 
-确认输出为 `OK` 后退出旧版，打开 DMG，将应用拖到「应用程序」，推出磁盘后再启动。入口在菜单栏。校验失败请勿安装。仅有 `adhoc` 测试包或系统阻止打开时，建议按下文从源码构建，不要关闭系统安全保护。
+确认输出为 `OK` 后退出旧版，打开 DMG，将 ThroneMonitor 拖入「应用程序」，推出磁盘，再从「应用程序」启动。入口在屏幕顶部菜单栏。
+
+### 安装常见问题
+
+- **无法验证开发者？** 仅在确认来源可信、文件校验通过且没有篡改迹象时，先尝试启动一次，再到「系统设置 → 隐私与安全性」找到 Throne Monitor，选择「仍要打开」，按提示确认。参见 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+- **没有「仍要打开」？** 受管理设备可能有限制，请联系管理员，或按下文从源码构建。不要关闭系统安全保护。
+- **校验失败、提示已损坏或恶意软件？** 停止安装，不要强行打开。重新核对来源、版本和校验值；问题持续时请报告。
 
 ## 先试用，无需 Throne
 
@@ -50,7 +60,7 @@ swift run ThroneMonitor --demo
 
 3. 从菜单栏打开快捷面板。路径不同时进入「设置 → 数据源」选择统计库并检测连接。无代理统计时仍可查看全机网速。
 
-本机构建使用 ad-hoc 签名。运行 `bash scripts/package-dmg.sh` 可在 `build/release/` 生成双架构测试包和校验文件。正式签名、公证和发布步骤见[发布指南](docs/RELEASE.md)。
+运行 `bash scripts/package-dmg.sh` 可在 `build/release/` 生成双架构 ad-hoc 分发包和校验文件。发布及可选公证步骤见[发布指南](docs/RELEASE.md)。
 
 ## 如何读数
 

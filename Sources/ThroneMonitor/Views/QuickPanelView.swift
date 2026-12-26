@@ -442,23 +442,26 @@ struct QuickPanelView: View {
 
     // MARK: - Footer
 
+    private func footerButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .accessibilityHidden(true)
+                Text(title)
+            }
+            .font(.system(size: 11.5, weight: .medium))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(TrafficTheme.ink.opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     private var footerSection: some View {
         HStack(spacing: 8) {
-            Button {
-                onOpenAnalytics(nil)
-            } label: {
-                Label("详细统计", systemImage: "chart.bar.xaxis")
-                    .font(.system(size: 11.5, weight: .medium))
-            }
-            .controlSize(.small)
-
-            Button {
-                onOpenSettings()
-            } label: {
-                Label("设置", systemImage: "gearshape")
-                    .font(.system(size: 11.5, weight: .medium))
-            }
-            .controlSize(.small)
+            footerButton("详细统计", symbol: "chart.bar.xaxis") { onOpenAnalytics(nil) }
+            footerButton("设置", symbol: "gearshape", action: onOpenSettings)
 
             Spacer()
 

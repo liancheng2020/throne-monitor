@@ -42,12 +42,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: macos-draft
-      - name: Create draft only
+      - name: Verify public ad-hoc DMG and draft notes
+        run: |
+          name="ThroneMonitor-${GITHUB_REF_NAME#v}-universal-adhoc.dmg"
+          sha256sum "$name" | cmp - "$name.sha256"
+          grep -Fxq -f "$name.sha256" notes.md
+          grep -Fq 'not Apple-notarized' notes.md
+      - name: Create draft for manual publication
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           name="ThroneMonitor-${GITHUB_REF_NAME#v}-universal-adhoc.dmg"
-          sha256sum -c "$name.sha256"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --title "Throne Monitor $GITHUB_REF_NAME" \
             --notes-file notes.md "$name" "$name.sha256"
