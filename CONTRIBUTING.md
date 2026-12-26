@@ -11,10 +11,11 @@ swift run ThroneMonitor --demo
 swift test
 bash scripts/reconcile.sh --synthetic
 bash scripts/build-app.sh
-codesign --verify --strict build/ThroneMonitor.app
+codesign --verify --strict .build/apps.noindex/local/ThroneMonitor.app
 git diff --check
 ```
 
+- 本机和双架构应用分别生成在 `.build/apps.noindex/local/` 和 `.build/apps.noindex/universal/`。构建成功后自动清理旧路径下经验证的应用副本，不影响 `build/release/` 中的发布包。
 - 修复统计问题时，先在临时 SQLite 测试库构造反例，再核对窗口总量、趋势、节点、直连和应用维度。不得向用户数据库写入或迁移表结构。
 - UI 改动需检查浅色和深色、紧凑单位、无数据或连接失败。运行 `bash scripts/capture-screenshots.sh` 生成演示图，需要图形会话和屏幕录制权限；提交前人工检查画面。
 - 官方 CI 运行单测、合成对账、本地应用构建、通用 DMG 与发布脚本检查，不需要真实数据库、Developer ID 证书或网络代理。真实库对账和性能压测是可选本机验证，不要上传原始输出。

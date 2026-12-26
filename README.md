@@ -56,7 +56,7 @@ swift run ThroneMonitor --demo
 
 ```bash
 bash scripts/build-app.sh
-open build/ThroneMonitor.app
+open .build/apps.noindex/local/ThroneMonitor.app
 ```
 
 生成双架构 DMG：`bash scripts/package-dmg.sh`。发布流程见[发布指南](docs/RELEASE.md)。

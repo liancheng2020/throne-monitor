@@ -56,7 +56,7 @@ Build from source:
 
 ```bash
 bash scripts/build-app.sh
-open build/ThroneMonitor.app
+open .build/apps.noindex/local/ThroneMonitor.app
 ```
 
 Create a universal ad-hoc DMG with `bash scripts/package-dmg.sh`. See the [release guide](docs/RELEASE.md).

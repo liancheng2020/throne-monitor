@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_BIN="$ROOT_DIR/build/ThroneMonitor.app/Contents/MacOS/ThroneMonitor"
+APP_BIN="$ROOT_DIR/.build/apps.noindex/local/ThroneMonitor.app/Contents/MacOS/ThroneMonitor"
 OUT_DIR="$ROOT_DIR/docs/screenshots"
 
 # Build current sources: a pre-demo binary could silently ignore --demo.

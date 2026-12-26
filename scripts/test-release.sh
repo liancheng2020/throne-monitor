@@ -3,6 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version="$(bash scripts/build-app.sh --version)"
 name="ThroneMonitor-$version-universal-adhoc.dmg"
+# Check the real release notes and link targets before switching to test fixtures.
+bash scripts/release-notes.sh "v$version" >/dev/null
+grep -Fxq '## 安装' README.md
+grep -Fxq '## Install' README.en.md
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/scripts" "$tmp/build/release"
@@ -23,7 +27,7 @@ notes="$(bash scripts/release-notes.sh "v$version")"
 [[ "$notes" == *"- included"* && "$notes" != *pending* && "$notes" != *previous* ]]
 [[ "$notes" == *"未经 Developer ID 签名或 Apple 公证"* && "$notes" == *"not Apple-notarized"* ]]
 [[ "$notes" == *"shasum -a 256 -c $name.sha256"* && "$notes" == *"$(cat "build/release/$name.sha256")"* ]]
-[[ "$notes" == *"/blob/v$version/README.md#安装"* && "$notes" == *"/blob/v$version/README.en.md#installation-faq"* ]]
+[[ "$notes" == *"/blob/v$version/README.md#安装)"* && "$notes" == *"/blob/v$version/README.en.md#install)"* ]]
 expect_failure "v$version-rc1" "wrong tag"
 printf '%s\n' "$entry" >> CHANGELOG.md
 expect_failure "v$version" "duplicate entry"

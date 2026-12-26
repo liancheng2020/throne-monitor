@@ -50,7 +50,7 @@ shasum -a 256 -c $name.sha256
 \`\`\`
 
 仅在来源可信且校验通过后，将应用拖入「应用程序」并从那里启动。
-[安装与首次打开]($base/README.md#安装) · [Installation FAQ]($base/README.en.md#installation-faq)
+[安装与首次打开]($base/README.md#安装) · [Installation guide]($base/README.en.md#install)
 
 ### SHA-256
 

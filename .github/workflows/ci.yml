@@ -25,9 +25,16 @@ jobs:
       - name: Build and verify local app
         run: |
           bash scripts/build-app.sh
-          codesign --verify --strict build/ThroneMonitor.app
-          cmp LICENSE build/ThroneMonitor.app/Contents/Resources/LICENSE
+          app=.build/apps.noindex/local/ThroneMonitor.app
+          codesign --verify --strict "$app"
+          cmp LICENSE "$app/Contents/Resources/LICENSE"
+          # Recreate both old output paths before the universal build.
+          mkdir -p build/universal
+          ditto "$app" build/ThroneMonitor.app
+          ditto "$app" build/universal/ThroneMonitor.app
       - name: Check universal DMG and release guards
         run: |
           bash scripts/package-dmg.sh
           bash scripts/test-release.sh
+          test ! -e build/ThroneMonitor.app
+          test ! -e build/universal/ThroneMonitor.app

@@ -7,6 +7,7 @@ struct QuickPanelView: View {
     let onOpenAnalytics: (TimeRangePreset?) -> Void
     let onOpenSettings: () -> Void
     let onQuit: () -> Void
+    @State private var isRefreshHovered = false
     @State private var isQuitHovered = false
 
     var body: some View {
@@ -69,33 +70,39 @@ struct QuickPanelView: View {
     // MARK: - Header
 
     private var headerSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(TrafficTheme.downloadLine)
-                Text("Throne Monitor")
-                    .font(.system(size: 13.5, weight: .semibold))
-                Spacer()
-                if viewModel.isLoadingQuickSummary {
-                    ProgressView()
-                        .controlSize(.mini)
-                        .scaleEffect(0.8)
+        HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(TrafficTheme.downloadLine)
+                    Text("Throne Monitor")
+                        .font(.system(size: 13.5, weight: .semibold))
                 }
-                Button {
-                    viewModel.refreshAllNow()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11.5, weight: .medium))
-                }
-                .buttonStyle(.borderless)
-                .help("立即刷新统计")
+                MonitorStatus(viewModel: viewModel)
             }
 
-            HStack(spacing: 6) {
-                MonitorStatus(viewModel: viewModel)
-                Spacer(minLength: 0)
+            Spacer(minLength: 0)
+            if viewModel.isLoadingQuickSummary {
+                ProgressView()
+                    .controlSize(.mini)
+                    .accessibilityLabel("正在刷新统计")
             }
+            Button {
+                viewModel.refreshAllNow()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 13, weight: .semibold))
+                    .rotationEffect(.degrees(45))
+                    .foregroundStyle(isRefreshHovered ? TrafficTheme.ink : TrafficTheme.secondaryInk)
+                    .frame(width: 28, height: 26)
+                    .background(TrafficTheme.ink.opacity(isRefreshHovered ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 6))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isRefreshHovered = $0 }
+            .accessibilityLabel("立即刷新统计")
+            .help("立即刷新统计")
         }
     }
 

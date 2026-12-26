@@ -33,7 +33,7 @@ name="ThroneMonitor-$version-universal-$kind.dmg"
 dmg="$tmp/$name"
 mkdir "$tmp/stage"
 app="$tmp/stage/ThroneMonitor.app"
-ditto --noextattr --noqtn build/universal/ThroneMonitor.app "$app"
+ditto --noextattr --noqtn .build/apps.noindex/universal/ThroneMonitor.app "$app"
 ln -s /Applications "$tmp/stage/Applications"
 if [[ "$kind" == notarized ]]; then
     codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID_APPLICATION" "$app"
