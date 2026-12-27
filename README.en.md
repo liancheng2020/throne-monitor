@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-**v0.1.3 · macOS 14+ · Apple Silicon / Intel**
+**[v0.1.3](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3) · macOS 14+ · Apple Silicon / Intel**
 
 An independent, unofficial native macOS menu bar utility for Throne. View system-wide network speeds, proxy usage, per-node totals and app rankings. Data stays on this Mac; no administrator privileges or third-party service are required. The interface is currently in Simplified Chinese.
 
@@ -10,20 +10,28 @@ An independent, unofficial native macOS menu bar utility for Throne. View system
 
 ## Install
 
-1. Download the same version's `universal-adhoc.dmg` and `.dmg.sha256` from [GitHub Releases](https://github.com/liancheng2020/throne-monitor/releases). Xcode is not required.
-2. Verify the download in Terminal (v0.1.3 example):
+1. [Download the universal DMG](https://github.com/liancheng2020/throne-monitor/releases/download/v0.1.3/ThroneMonitor-0.1.3-universal-adhoc.dmg). No Xcode required.
+2. Open the DMG, drag Throne Monitor to Applications, then eject the disk image.
+3. Launch the app from Applications to see network speeds and traffic in the menu bar.
 
-   ```bash
-   shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
-   ```
+**Security notes**
 
-3. After `OK`, open the DMG, drag Throne Monitor to Applications, eject the volume and launch it from Applications. The app appears in the menu bar.
+- **Signing:** This build is ad-hoc signed, without a Developer ID signature or Apple notarization.
+- **First launch blocked:** Only after verifying the source and checksum, go to System Settings → Privacy & Security and select [Open Anyway](https://support.apple.com/en-us/102445).
+- **When to stop:** If the checksum fails or macOS reports a damaged or malicious app, stop the installation. Do not disable system security protections.
 
-> **Security**
-> - v0.1.3 is ad-hoc signed, without a Developer ID signature or Apple notarization.
-> - SHA-256 verifies file integrity, not the developer's identity.
-> - If macOS blocks the first launch, use **System Settings -> Privacy & Security -> Open Anyway** only after confirming the source and checksum.
-> - Stop if verification fails or macOS reports a damaged or malicious app. Do not disable system security protections. See [Apple Support](https://support.apple.com/en-us/102445).
+<details>
+<summary>Verify the download (optional, recommended before installation)</summary>
+
+The `.dmg.sha256` file is a checksum, not an installer. Download it from [Assets for the same release](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3). Keep both files in the same folder with their original names, then run this in Terminal from that folder:
+
+```bash
+shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
+```
+
+`OK` means the file matches the checksum. It does not verify the developer's identity.
+
+</details>
 
 ## Try the demo
 

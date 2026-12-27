@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [隐私与安全](SECURITY.md) · [MIT](LICENSE)
 
-**v0.1.3 · macOS 14+ · Apple Silicon / Intel**
+**[v0.1.3](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3) · macOS 14+ · Apple Silicon / Intel**
 
 原生 macOS 菜单栏工具：查看全机网速、Throne 代理用量、节点占比和应用排行。数据只保留在本机，不需要管理员权限或第三方服务。
 
@@ -10,20 +10,28 @@
 
 ## 安装
 
-1. 从 [GitHub Releases](https://github.com/liancheng2020/throne-monitor/releases) 下载同一版本的 `universal-adhoc.dmg` 和 `.dmg.sha256`，无需安装 Xcode。
-2. 在下载目录校验文件：
+1. [下载通用安装包（DMG）](https://github.com/liancheng2020/throne-monitor/releases/download/v0.1.3/ThroneMonitor-0.1.3-universal-adhoc.dmg)，无需安装 Xcode。
+2. 打开 DMG，将 Throne Monitor 拖入「应用程序」，然后推出磁盘。
+3. 从「应用程序」启动，在菜单栏查看网速和流量。
 
-   ```bash
-   shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
-   ```
+**安全提示**
 
-3. 确认输出为 `OK` 后，打开 DMG，将 Throne Monitor 拖入「应用程序」，推出磁盘，再从「应用程序」启动。
+- **签名状态**：本版采用 ad-hoc 签名，未经 Developer ID 签名或 Apple 公证。
+- **首次启动被拦截**：仅在确认来源可信且校验通过后，前往「系统设置 → 隐私与安全性」，选择[「仍要打开」](https://support.apple.com/zh-cn/102445)。
+- **安全警告**：校验失败或 macOS 提示应用已损坏、含恶意软件时，请停止安装，不要关闭系统安全保护。
 
-> **安全提示**
-> - v0.1.3 是 ad-hoc 签名，未经 Developer ID 签名或 Apple 公证。
-> - SHA-256 只能核对文件完整性，不能证明开发者身份。
-> - 首次启动被拦截时，仅在来源可信且校验通过后，到「系统设置 → 隐私与安全性」选择「仍要打开」。
-> - 校验失败或提示已损坏、恶意软件时，请停止安装并重新下载，不要关闭系统安全保护。[Apple 说明](https://support.apple.com/zh-cn/102445)
+<details>
+<summary>校验下载文件（可选，建议安装前执行）</summary>
+
+`.dmg.sha256` 是校验文件，不是安装包。从[同一版本的 Assets](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3) 下载它，与 DMG 放在同一目录，保留原文件名。在该目录打开终端并运行：
+
+```bash
+shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
+```
+
+输出 `OK` 表示文件与校验值一致，不代表开发者身份已验证。
+
+</details>
 
 ## 试用演示
 

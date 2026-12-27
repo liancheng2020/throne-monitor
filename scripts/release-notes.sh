@@ -7,7 +7,7 @@ if [[ $# != 1 || "$1" != "v$version" || ! "$1" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; 
     exit 1
 fi
 
-# The first numbered entry must match the tag and contain a dated change list.
+# Only explicitly selected bullets from the first dated version go into the draft.
 if ! notes="$(awk -v heading="## [$version] - " '
     /^## / {
         active = 0
@@ -20,10 +20,14 @@ if ! notes="$(awk -v heading="## [$version] - " '
         }
         next
     }
-    active { print; if (/^- [^ ]/) items++ }
-    END { if (matches != 1 || !items) exit 1 }
+    active && /^- / && sub(/[[:space:]]+<!-- release -->[[:space:]]*$/, "") {
+        if ($0 !~ /^- [^[:space:]]/) exit 1
+        print
+        items++
+    }
+    END { if (matches != 1 || !items || items > 4) exit 1 }
 ' CHANGELOG.md)"; then
-    echo "Missing, empty, duplicate or out-of-order dated CHANGELOG entry for $1" >&2
+    echo "Expected $1 as the first dated CHANGELOG entry with 1-4 bullets ending in <!-- release -->" >&2
     exit 1
 fi
 
@@ -36,28 +40,19 @@ if [[ "$(cat "$name.sha256")" != "$checksum" ]]; then
 fi
 base="https://github.com/${GITHUB_REPOSITORY:-liancheng2020/throne-monitor}/blob/$1"
 cat <<EOF
-macOS 14+ · Universal (Apple Silicon / Intel)
+**macOS 14+ · 支持 Apple Silicon 和 Intel**
 
-**此 DMG 使用 ad-hoc 签名，未经 Developer ID 签名或 Apple 公证。** 首次启动可能被 macOS 拦截。
-**Ad-hoc signed, not Apple-notarized.** macOS may block first launch.
+### 本次更新
 
-### 安装 / Install
-
-下载 \`$name\` 及 \`$name.sha256\` 到同一目录，在该目录验证：
-
-\`\`\`bash
-shasum -a 256 -c $name.sha256
-\`\`\`
-
-仅在来源可信且校验通过后，将应用拖入「应用程序」并从那里启动。
-[安装与首次打开]($base/README.md#安装) · [Installation guide]($base/README.en.md#install)
-
-### SHA-256
-
-\`\`\`text
-$checksum
-\`\`\`
-
-## 更新内容
 $notes
+
+### 安装使用
+
+1. 在下方 **Assets** 下载 \`.dmg\` 安装包。
+2. 打开 DMG，将 Throne Monitor 拖入「应用程序」，然后推出磁盘。
+3. 从「应用程序」启动，在菜单栏查看网速和流量。
+
+> 本版采用 ad-hoc 签名，未经 Apple 公证，首次启动可能被 macOS 拦截。[安装与校验指南]($base/README.md#安装)
+
+[完整更新日志]($base/CHANGELOG.md) · [English]($base/README.en.md#install)
 EOF

@@ -46,8 +46,8 @@ jobs:
         run: |
           name="ThroneMonitor-${GITHUB_REF_NAME#v}-universal-adhoc.dmg"
           sha256sum "$name" | cmp - "$name.sha256"
-          grep -Fxq -f "$name.sha256" notes.md
-          grep -Fq 'not Apple-notarized' notes.md
+          grep -Fq 'ad-hoc 签名，未经 Apple 公证' notes.md
+          grep -Fq "/blob/$GITHUB_REF_NAME/CHANGELOG.md)" notes.md
       - name: Create draft for manual publication
         env:
           GH_TOKEN: ${{ github.token }}
