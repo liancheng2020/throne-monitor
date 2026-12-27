@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Charts
 import ThroneMonitorCore
@@ -7,6 +8,8 @@ struct QuickPanelView: View {
     let onOpenAnalytics: (TimeRangePreset?) -> Void
     let onOpenSettings: () -> Void
     let onQuit: () -> Void
+    @State private var panel = QuickPanelHost.Reference()
+    @FocusState private var panelFocused: Bool
     @State private var isRefreshHovered = false
     @State private var isQuitHovered = false
 
@@ -35,22 +38,22 @@ struct QuickPanelView: View {
             if !viewModel.databaseHealth.isConnected {
                 DatabaseHealthBanner(
                     health: viewModel.databaseHealth,
-                    onOpenSettings: onOpenSettings,
+                    onOpenSettings: openSettings,
                     onRetry: { viewModel.refreshAllNow() }
                 )
             }
 
             realtimeSpeedSection
 
-            Divider()
+            Divider().opacity(0.55)
 
             proxySummarySection
 
-            Divider()
+            Divider().opacity(0.55)
 
             topAppsSection
 
-            Divider()
+            Divider().opacity(0.55)
 
             footerSection
         }
@@ -58,13 +61,29 @@ struct QuickPanelView: View {
         .frame(width: 356)
         .foregroundStyle(TrafficTheme.ink)
         .tint(TrafficTheme.downloadText)
-        .background(TrafficTheme.panelBackground)
+        .background(TrafficTheme.panelBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(QuickPanelHost(reference: panel))
+        .focusable()
+        .focusEffectDisabled()
+        .focused($panelFocused)
+        .onExitCommand { panel.dismiss() }
         .onAppear {
+            panelFocused = true
             viewModel.setQuickPanelVisible(true)
         }
         .onDisappear {
             viewModel.setQuickPanelVisible(false)
         }
+    }
+
+    private func openSettings() {
+        panel.dismiss()
+        onOpenSettings()
+    }
+
+    private func openAnalytics(_ preset: TimeRangePreset?) {
+        panel.dismiss()
+        onOpenAnalytics(preset)
     }
 
     // MARK: - Header
@@ -340,7 +359,7 @@ struct QuickPanelView: View {
 
     private func summaryTile(title: String, totals: TrafficTotals?, preset: TimeRangePreset) -> some View {
         Button {
-            onOpenAnalytics(preset)
+            openAnalytics(preset)
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
@@ -468,8 +487,8 @@ struct QuickPanelView: View {
 
     private var footerSection: some View {
         HStack(spacing: 8) {
-            footerButton("详细统计", symbol: "chart.bar.xaxis") { onOpenAnalytics(nil) }
-            footerButton("设置", symbol: "gearshape", action: onOpenSettings)
+            footerButton("详细统计", symbol: "chart.bar.xaxis") { openAnalytics(nil) }
+            footerButton("设置", symbol: "gearshape", action: openSettings)
 
             Spacer()
 
@@ -499,4 +518,40 @@ struct QuickPanelView: View {
             }
         }
     }
+}
+
+// Resolve the panel from its own view, never from NSApp.keyWindow (which may be a detail window).
+private struct QuickPanelHost: NSViewRepresentable {
+    @MainActor
+    final class Reference {
+        weak var window: NSWindow?
+
+        func dismiss() {
+            window?.close()
+        }
+    }
+
+    let reference: Reference
+
+    final class Anchor: NSView {
+        var reference: Reference?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            reference?.window = window
+            // Keep the standard title bar and background of the standalone demo window.
+            guard let window, !window.styleMask.contains(.titled) else { return }
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.hasShadow = true
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor {
+        let anchor = Anchor()
+        anchor.reference = reference
+        return anchor
+    }
+
+    func updateNSView(_ nsView: Anchor, context: Context) {}
 }

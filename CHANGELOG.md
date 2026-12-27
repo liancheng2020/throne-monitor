@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 快捷面板采用无描边圆角背景，保留原生阴影，减淡区域分隔线。
+- 详情页保持上传、下载、代理总流量的卡片顺序不变，仅放大代理总流量数值。
+- 优化自定义日期范围的「应用范围」按钮，增加上下留白和点击区域。
+
+### Fixed
+
+- 从快捷面板打开详细统计或设置时自动收起面板，包括点击时间卡片和数据库异常提示中的设置入口。
+
 ## [0.1.3] - 2026-12-27
 
 [GitHub Release](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3) · [下载通用 DMG](https://github.com/liancheng2020/throne-monitor/releases/download/v0.1.3/ThroneMonitor-0.1.3-universal-adhoc.dmg) · [安装与校验](README.md#安装)

@@ -16,7 +16,7 @@ struct ThroneMonitorApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            QuickPanelView(
+            let panel = QuickPanelView(
                 viewModel: viewModel,
                 onOpenAnalytics: { preset in
                     openAnalyticsWindow(preset: preset)
@@ -29,6 +29,11 @@ struct ThroneMonitorApp: App {
                     NSApp.terminate(nil)
                 }
             )
+            if #available(macOS 15.0, *) {
+                panel.containerBackground(.clear, for: .window)
+            } else {
+                panel
+            }
         } label: {
             HStack(spacing: 4) {
                 if viewModel.isDemo { Text("演示") }
@@ -59,19 +64,29 @@ struct ThroneMonitorApp: App {
             viewModel.selectPreset(preset)
         }
         NSApp.activate(ignoringOtherApps: true)
-        openWindow(id: "analytics")
+        if !appDelegate.showHostedWindow(.analytics) {
+            openWindow(id: "analytics")
+        }
     }
 
     private func openSettingsWindow() {
         NSApp.activate(ignoringOtherApps: true)
-        openWindow(id: "settings")
+        if !appDelegate.showHostedWindow(.settings) {
+            openWindow(id: "settings")
+        }
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static var sharedViewModel: MonitorViewModel?
-    private var auxiliaryWindows: [NSWindow] = []
+    enum HostedWindow: String {
+        case analytics = "Throne Monitor 统计详情"
+        case settings = "Throne Monitor 设置"
+        case quickPanel = "Throne Monitor 快捷面板"
+    }
+
+    private var auxiliaryWindows: [HostedWindow: NSWindow] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if NSApp.activationPolicy() != .accessory {
@@ -99,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if args.contains("--open-analytics") || (viewModel.isDemo && !args.contains("--open-quick-panel") && !args.contains("--open-settings")) {
             presentHostedWindow(
-                title: "Throne Monitor 统计详情",
+                .analytics,
                 size: NSSize(width: 1020, height: 740),
                 rootView: AnalyticsWindowView(
                     viewModel: viewModel,
@@ -112,14 +127,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if args.contains("--open-quick-panel") {
             presentHostedWindow(
-                title: "Throne Monitor 快捷面板",
+                .quickPanel,
                 size: NSSize(width: 356, height: 650),
                 rootView: QuickPanelView(
                     viewModel: viewModel,
                     onOpenAnalytics: { [weak self] preset in
                         if let preset { viewModel.selectPreset(preset) }
                         self?.presentHostedWindow(
-                            title: "Throne Monitor 统计详情",
+                            .analytics,
                             size: NSSize(width: 1020, height: 740),
                             rootView: AnalyticsWindowView(
                                 viewModel: viewModel,
@@ -143,21 +158,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func presentSettingsHostedWindow(viewModel: MonitorViewModel) {
         presentHostedWindow(
-            title: "Throne Monitor 设置",
+            .settings,
             size: SettingsView.windowSize,
             rootView: SettingsView(viewModel: viewModel)
         )
     }
 
-    private func presentHostedWindow<Content: View>(title: String, size: NSSize, rootView: Content) {
+    // Command-line previews are AppKit windows, outside SwiftUI's single-window scenes.
+    func showHostedWindow(_ kind: HostedWindow) -> Bool {
+        guard let window = auxiliaryWindows[kind] else { return false }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        return true
+    }
+
+    private func presentHostedWindow<Content: View>(_ kind: HostedWindow, size: NSSize, rootView: Content) {
+        if showHostedWindow(kind) { return }
         let controller = NSHostingController(rootView: rootView)
         let window = NSWindow(contentViewController: controller)
+        let title = kind.rawValue
         window.title = Self.sharedViewModel?.isDemo == true ? "\(title) · 演示数据" : title
         window.setContentSize(size)
         window.center()
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        auxiliaryWindows.append(window)
+        auxiliaryWindows[kind] = window
     }
 }

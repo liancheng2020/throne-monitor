@@ -107,8 +107,13 @@ struct AnalyticsWindowView: View {
                     DatePicker("结束", selection: $draftEndDate, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.compact)
-                    Button("应用范围") {
+                    Button {
                         viewModel.applyCustomDateRange(start: draftStartDate, end: draftEndDate)
+                    } label: {
+                        Text("应用范围")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
                     }
                     .controlSize(.small)
                     .buttonStyle(.borderedProminent)
@@ -156,7 +161,8 @@ struct AnalyticsWindowView: View {
                 value: report != nil ? TrafficFormatter.formatBytes(totals.total, mode: viewModel.settings.unitMode) : "--",
                 delta: report?.totalDeltaRatio,
                 prevLabel: prevLabel,
-                prevValue: report != nil ? TrafficFormatter.formatBytes(prev.total, mode: viewModel.settings.unitMode) : nil
+                prevValue: report != nil ? TrafficFormatter.formatBytes(prev.total, mode: viewModel.settings.unitMode) : nil,
+                isTotal: true
             )
         }
     }
@@ -168,9 +174,10 @@ struct AnalyticsWindowView: View {
         value: String,
         delta: Double?,
         prevLabel: String,
-        prevValue: String?
+        prevValue: String?,
+        isTotal: Bool = false
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .foregroundStyle(color)
@@ -182,7 +189,7 @@ struct AnalyticsWindowView: View {
             }
 
             Text(value)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: isTotal ? 24 : 22, weight: .semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
