@@ -177,7 +177,8 @@ struct SettingsView: View {
     private var databasePathSection: some View {
         Section("Throne 统计数据库路径") {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("数据库路径", text: Binding(get: { draftPath }, set: editPath))
+                // Passing editPath directly crashes Swift 6.1.2 during IR generation.
+                TextField("数据库路径", text: Binding(get: { draftPath }, set: { editPath($0) }))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11.5, design: .monospaced))
                     .onSubmit {
