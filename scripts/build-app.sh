@@ -5,16 +5,17 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="ThroneMonitor"
 DISPLAY_NAME="Throne Monitor"
 BUNDLE_ID="com.local.thronemonitor"
-VERSION="0.1.3"
-BUILD_NUMBER="5"
+VERSION="0.1.5"
+BUILD_NUMBER="6"
 
 cd "$ROOT_DIR"
 
 case "$*" in
     --version) echo "$VERSION"; exit 0 ;;
+    --build-number) echo "$BUILD_NUMBER"; exit 0 ;;
     "") OUTPUT="$ROOT_DIR/.build/apps.noindex/local" ;;
     --universal) OUTPUT="$ROOT_DIR/.build/apps.noindex/universal" ;;
-    *) echo "Usage: bash scripts/build-app.sh [--version|--universal]" >&2; exit 1 ;;
+    *) echo "Usage: bash scripts/build-app.sh [--version|--build-number|--universal]" >&2; exit 1 ;;
 esac
 
 echo "==> Building release binaries..."

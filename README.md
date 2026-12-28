@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [隐私与安全](SECURITY.md) · [MIT](LICENSE)
 
-**[v0.1.3](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3) · macOS 14+ · Apple Silicon / Intel**
+**[v0.1.5](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.5) · macOS 14+ · Apple Silicon / Intel**
 
 原生 macOS 菜单栏工具：查看全机网速、Throne 代理用量、节点占比和应用排行。数据只保留在本机，不需要管理员权限或第三方服务。
 
@@ -10,9 +10,11 @@
 
 ## 安装
 
-1. [下载通用安装包（DMG）](https://github.com/liancheng2020/throne-monitor/releases/download/v0.1.3/ThroneMonitor-0.1.3-universal-adhoc.dmg)，无需安装 Xcode。
+1. [下载通用安装包（DMG）](https://github.com/liancheng2020/throne-monitor/releases/download/v0.1.5/ThroneMonitor-0.1.5-universal-adhoc.dmg)，无需安装 Xcode。
 2. 打开 DMG，将 Throne Monitor 拖入「应用程序」，然后推出磁盘。
 3. 从「应用程序」启动，在菜单栏查看网速和流量。
+
+**升级**：先退出旧版，再覆盖安装。原有偏好和数据库路径保留，可在设置底部核对版本号。
 
 **安全提示**
 
@@ -23,10 +25,10 @@
 <details>
 <summary>校验下载文件（可选，建议安装前执行）</summary>
 
-`.dmg.sha256` 是校验文件，不是安装包。从[同一版本的 Assets](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3) 下载它，与 DMG 放在同一目录，保留原文件名。在该目录打开终端并运行：
+`.dmg.sha256` 是校验文件，不是安装包。从[同一版本的 Assets](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.5) 下载它，与 DMG 放在同一目录，保留原文件名。在该目录打开终端并运行：
 
 ```bash
-shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
+shasum -a 256 -c ThroneMonitor-0.1.5-universal-adhoc.dmg.sha256
 ```
 
 输出 `OK` 表示文件与校验值一致，不代表开发者身份已验证。
@@ -57,7 +59,8 @@ swift run ThroneMonitor --demo
 ## 使用本机数据
 
 - 默认数据库：`~/Library/Preferences/Throne/config/throne_stats.db`
-- 启动后从菜单栏打开面板；路径不同，进入「设置 → 数据源」选择并检测连接。
+- 路径不同：在「设置 → 数据源」选择文件，点击「检测连接」预检，再点「应用路径」保存。检测或切换失败不会替换原配置。
+- 自定义范围包含首尾日期，最晚选今天。超过 31 天按天展示趋势。
 - 无代理统计时仍可查看全机网速。
 
 源码构建：

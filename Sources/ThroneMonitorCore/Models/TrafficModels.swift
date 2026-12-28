@@ -372,6 +372,30 @@ public struct TimeWindow: Equatable, Hashable, Sendable {
 // MARK: - Series & Rankings
 
 public struct TrafficBucketPoint: Identifiable, Equatable, Hashable, Sendable {
+    /// Day bars cover a civil day; line charts snap to the closest timestamp.
+    public static func hit(at date: Date, in series: [Self], granularity: ChartGranularity,
+                           calendar: Calendar = .current) -> Self? {
+        guard !series.isEmpty else { return nil }
+        let target = granularity == .day ? calendar.startOfDay(for: date) : date
+        var low = 0
+        var high = series.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if series[mid].timestamp < target {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        if granularity == .day {
+            return low < series.count && series[low].timestamp == target ? series[low] : nil
+        }
+        if low == 0 { return series.first }
+        if low == series.count { return series.last }
+        let before = series[low - 1], after = series[low]
+        return date.timeIntervalSince(before.timestamp) <= after.timestamp.timeIntervalSince(date) ? before : after
+    }
+
     public var id: Int64 { Int64(timestamp.timeIntervalSince1970) }
     public let timestamp: Date
     public let upload: Int64

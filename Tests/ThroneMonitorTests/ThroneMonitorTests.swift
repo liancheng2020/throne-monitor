@@ -1020,9 +1020,22 @@ final class ThroneMonitorTests: XCTestCase {
         XCTAssertEqual(vm.analyticsReport?.totals, TrafficTotals(upload: 500000, download: 600000))
         XCTAssertEqual(vm.todayTotals, TrafficTotals(upload: 500000, download: 600000))
 
-        vm.applyDatabasePath(missingPath)
-        try await Task.sleep(nanoseconds: 150_000_000)
+        await vm.testDatabaseConnection(candidate: missingPath)
+        XCTAssertEqual(vm.candidateHealth?.isConnected, false)
+        XCTAssertEqual(vm.activeDatabasePath, fastDBURL.path)
+        await vm.applyDatabasePath(missingPath)?.value
+        XCTAssertEqual(vm.candidateHealth?.isConnected, false)
+        XCTAssertTrue(vm.databaseHealth.isConnected)
+        XCTAssertEqual(vm.quickSummary?.today.total, 1100000)
+        XCTAssertEqual(vm.analyticsReport?.sourcePath, fastDBURL.path)
+        XCTAssertEqual(AppSettings(defaults: suite).databasePath, fastDBURL.path)
+        let repoPath = await repo.currentDatabasePath()
+        XCTAssertEqual(repoPath, fastDBURL.path)
 
+        // Losing the active DB, unlike an invalid candidate, must drop stale data.
+        try FileManager.default.removeItem(at: fastDBURL)
+        await vm.runStatsPollCycle()
+        try await Task.sleep(nanoseconds: 150_000_000)
         XCTAssertFalse(vm.databaseHealth.isConnected)
         XCTAssertNil(vm.quickSummary)
         XCTAssertNil(vm.analyticsReport)
@@ -1032,19 +1045,19 @@ final class ThroneMonitorTests: XCTestCase {
             XCTFail("Expected .unavailable when DB is missing, got \(vm.currentProxyMinuteRateState)")
         }
 
-        let recoveredURL = try createFixtureDB(named: "vanished.db", seedSQL: """
+        let recoveredURL = try createFixtureDB(named: "db_fast.db", seedSQL: """
             INSERT INTO config_meta VALUES (1, 'RecoveredNode', 'Default', 'xrayvless', '', 0, 0);
             INSERT INTO config_traffic_minute VALUES (\(bucket), 1, 77777, 88888);
         """)
-        XCTAssertEqual(recoveredURL.path, missingPath)
+        XCTAssertEqual(recoveredURL.path, fastDBURL.path)
 
         await vm.runStatsPollCycle()
         try await Task.sleep(nanoseconds: 150_000_000)
 
         XCTAssertTrue(vm.databaseHealth.isConnected)
-        XCTAssertEqual(vm.quickSummary?.sourcePath, missingPath)
+        XCTAssertEqual(vm.quickSummary?.sourcePath, recoveredURL.path)
         XCTAssertEqual(vm.quickSummary?.today, TrafficTotals(upload: 77777, download: 88888))
-        XCTAssertEqual(vm.analyticsReport?.sourcePath, missingPath)
+        XCTAssertEqual(vm.analyticsReport?.sourcePath, recoveredURL.path)
         XCTAssertEqual(vm.analyticsReport?.totals, TrafficTotals(upload: 77777, download: 88888))
         XCTAssertEqual(vm.todayTotals, TrafficTotals(upload: 77777, download: 88888))
 
@@ -1054,6 +1067,115 @@ final class ThroneMonitorTests: XCTestCase {
         XCTAssertNil(vm.quickSummary)
         XCTAssertNil(vm.analyticsReport)
         XCTAssertEqual(vm.todayTotals, .zero)
+    }
+
+    @MainActor
+    func testCandidateProbeAndSupersededApplyNeverPersist() async throws {
+        let original = try createFixtureDB(named: "current.db").path
+        let next = try createFixtureDB(named: "next.db").path
+        let repo = ThroneStatsRepository(databasePath: original) { path in
+            if path == next { try? await Task.sleep(for: .milliseconds(50)) }
+        }
+        let settings = AppSettings(defaults: nil)
+        settings.databasePath = original
+        let vm = MonitorViewModel(settings: settings, repository: repo)
+        defer { vm.stop() }
+        await vm.testDatabaseConnection(candidate: next)
+        XCTAssertEqual(vm.candidateHealth?.isConnected, true)
+        XCTAssertEqual(settings.databasePath, original)
+        let slow = vm.applyDatabasePath(next)
+        await Task.yield()
+        await vm.applyDatabasePath(original)?.value
+        await slow?.value
+        XCTAssertEqual(vm.activeDatabasePath, original)
+        XCTAssertEqual(vm.quickSummary?.sourcePath, original)
+        XCTAssertNil(vm.candidateHealth)
+        XCTAssertFalse(vm.isTestingConnection)
+    }
+
+    @MainActor
+    func testLegacySettingsAndLoginResync() throws {
+        let name = "tm.upgrade.\(UUID().uuidString)"
+        let suite = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { suite.removePersistentDomain(forName: name) }
+        suite.set("mb", forKey: "tm.unitMode")
+        suite.set(true, forKey: "tm.compactMenuBar")
+        suite.set("/tmp/legacy.db", forKey: "tm.databasePath")
+        let settings = AppSettings(defaults: suite)
+        let vm = MonitorViewModel(settings: settings)
+        defer { vm.stop() }
+        XCTAssertEqual(settings.unitMode, .megabytes)
+        XCTAssertTrue(settings.compactMenuBar)
+        XCTAssertEqual(vm.activeDatabasePath, "/tmp/legacy.db")
+        vm.syncLoginStatus(.enabled)
+        XCTAssertTrue(settings.launchAtLogin)
+        vm.syncLoginStatus(.disabled)
+        XCTAssertFalse(AppSettings(defaults: suite).launchAtLogin)
+        vm.syncLoginStatus(.requiresApproval)
+        XCTAssertEqual(vm.launchAtLoginStatus, .requiresApproval)
+        XCTAssertFalse(settings.launchAtLogin)
+    }
+
+    @MainActor
+    func testCustomDatesNormalizeAndClampToToday() {
+        let cal = makeUTC8Calendar()
+        let vm = MonitorViewModel.demo(calendar: cal)
+        defer { vm.stop() }
+        let today = vm.latestSelectableDay
+        let yesterday = today.addingTimeInterval(-86400)
+        vm.applyCustomDateRange(start: today.addingTimeInterval(86400), end: yesterday)
+        XCTAssertEqual(vm.customStartDate, yesterday)
+        XCTAssertEqual(vm.customEndDate, today)
+        XCTAssertEqual(vm.currentWindow.end, today.addingTimeInterval(86400))
+    }
+
+    func testDayHitUsesCivilDayAndLinesUseNearestPoint() {
+        let cal = makeUTC8Calendar()
+        let start = cal.startOfDay(for: Date())
+        let points = [0, 1, 3].map {
+            TrafficBucketPoint(timestamp: start.addingTimeInterval(Double($0) * 86400), upload: 1, download: 0)
+        }
+        let evening = start.addingTimeInterval(80000)
+        XCTAssertEqual(TrafficBucketPoint.hit(at: evening, in: points, granularity: .day, calendar: cal), points[0])
+        XCTAssertEqual(TrafficBucketPoint.hit(at: evening, in: points, granularity: .hour), points[1])
+        XCTAssertEqual(TrafficBucketPoint.hit(at: start.addingTimeInterval(43200), in: points, granularity: .minute), points[0])
+        XCTAssertNil(TrafficBucketPoint.hit(at: evening.addingTimeInterval(172800), in: points, granularity: .day, calendar: cal))
+        XCTAssertNil(TrafficBucketPoint.hit(at: start, in: [], granularity: .day))
+    }
+
+    func testDSTRepeatedHourKeepsBothBuckets() async throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let first = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-01T05:00:00Z"))
+        let epoch = Int64(first.timeIntervalSince1970)
+        let file = try createFixtureDB(seedSQL: """
+            INSERT INTO config_traffic_hour VALUES (\(epoch), 1, 11, 0);
+            INSERT INTO config_traffic_hour VALUES (\(epoch + 3600), 1, 22, 0);
+        """)
+        let repo = ThroneStatsRepository(databasePath: file.path)
+        let window = TimeWindow.make(preset: .today, now: first, calendar: cal)
+        let report = try await repo.fetchAnalyticsReport(window: window, requestedGranularity: .hour,
+                                                         now: window.end, calendar: cal)
+        XCTAssertEqual(report.series.count, 25)
+        XCTAssertEqual(report.series.filter { $0.total > 0 }.map(\.total), [11, 22])
+        XCTAssertEqual(report.totals.total, 33)
+    }
+
+    func testLongRangeFallsBackWithoutLosingTraffic() async throws {
+        let cal = makeUTC8Calendar()
+        let now = Date()
+        let repo = ThroneStatsRepository(demoAt: now)
+        for days in [31, 32, 5000] {
+            let window = TimeWindow.make(preset: .custom, now: now,
+                customStart: cal.date(byAdding: .day, value: 1 - days, to: now), customEnd: now, calendar: cal)
+            for granularity in [ChartGranularity.hour, .minute] {
+                let report = try await repo.fetchAnalyticsReport(window: window, requestedGranularity: granularity,
+                                                                 now: now, calendar: cal)
+                XCTAssertEqual(report.effectiveGranularity, days > 31 ? .day : .hour)
+                XCTAssertLessThan(report.series.count, 800)
+                XCTAssertEqual(report.series.reduce(0) { $0 + $1.total }, report.totals.total)
+            }
+        }
     }
 
     // MARK: - 9. Background Polling Efficiency & Window Visibility Isolation (v0.1.1 #4)

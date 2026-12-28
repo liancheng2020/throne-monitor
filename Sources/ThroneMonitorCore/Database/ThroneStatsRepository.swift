@@ -269,7 +269,11 @@ public actor ThroneStatsRepository {
             var effectiveGranularity = requestedGranularity
             var fallbackReason: String? = nil
 
-            if requestedGranularity == .minute {
+            let days = calendar.dateComponents([.day], from: window.start, to: window.end).day ?? 0
+            if requestedGranularity != .day && days > 31 {
+                effectiveGranularity = .day
+                fallbackReason = "所选时间跨度超过 31 天，趋势图已自动切换为天粒度"
+            } else if requestedGranularity == .minute {
                 let spanSeconds = window.endEpoch - window.startEpoch
                 if hourRowsInRange > 0 {
                     effectiveGranularity = .hour
@@ -827,8 +831,8 @@ public actor ThroneStatsRepository {
     }
 
     private func calendarStartOfHour(_ date: Date, calendar: Calendar) -> Date {
-        let components = calendar.dateComponents([.year, .month, .day, .hour], from: date)
-        return calendar.date(from: components) ?? date
+        // Reconstructing wall-clock components collapses the two hours on a DST rollback.
+        calendar.dateInterval(of: .hour, for: date)?.start ?? date
     }
 
     private func fillDayBuckets(
@@ -844,6 +848,13 @@ public actor ThroneStatsRepository {
         let firstDataDay = byDay.keys.min().map { Date(timeIntervalSince1970: Double($0)) }
         let startCursor = min(calendar.startOfDay(for: window.start), firstDataDay ?? calendar.startOfDay(for: window.start))
         let effectiveEnd = max(min(window.end, max(tomorrowStart, lastDataNextDay)), lastDataNextDay)
+        // A manually entered ancient start date must not create millions of empty bars.
+        if (calendar.dateComponents([.day], from: startCursor, to: effectiveEnd).day ?? 0) > 3660 {
+            return byDay.sorted { $0.key < $1.key }.map { key, value in
+                TrafficBucketPoint(timestamp: Date(timeIntervalSince1970: Double(key)),
+                                   upload: value.up, download: value.down)
+            }
+        }
 
         var points: [TrafficBucketPoint] = []
         var cursor = startCursor

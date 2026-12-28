@@ -16,7 +16,7 @@ struct ThroneMonitorApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            let panel = QuickPanelView(
+            QuickPanelView(
                 viewModel: viewModel,
                 onOpenAnalytics: { preset in
                     openAnalyticsWindow(preset: preset)
@@ -29,16 +29,11 @@ struct ThroneMonitorApp: App {
                     NSApp.terminate(nil)
                 }
             )
-            if #available(macOS 15.0, *) {
-                panel.containerBackground(.clear, for: .window)
-            } else {
-                panel
-            }
         } label: {
             HStack(spacing: 4) {
-                if viewModel.isDemo { Text("演示") }
-                Image(systemName: "arrow.up.arrow.down")
-                Text(viewModel.menuBarLabelText)
+                Image(nsImage: MonitorBrand.menuIcon)
+                    .accessibilityLabel("Throne Monitor")
+                Text((viewModel.isDemo ? "演示 " : "") + viewModel.menuBarLabelText)
                     .monospacedDigit()
             }
         }
@@ -64,14 +59,18 @@ struct ThroneMonitorApp: App {
             viewModel.selectPreset(preset)
         }
         NSApp.activate(ignoringOtherApps: true)
-        if !appDelegate.showHostedWindow(.analytics) {
+        if viewModel.isDemo {
+            appDelegate.presentAnalytics(viewModel)
+        } else if !appDelegate.showHostedWindow(.analytics) {
             openWindow(id: "analytics")
         }
     }
 
     private func openSettingsWindow() {
         NSApp.activate(ignoringOtherApps: true)
-        if !appDelegate.showHostedWindow(.settings) {
+        if viewModel.isDemo {
+            appDelegate.presentSettingsHostedWindow(viewModel: viewModel)
+        } else if !appDelegate.showHostedWindow(.settings) {
             openWindow(id: "settings")
         }
     }
@@ -112,15 +111,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        if args.contains("--open-analytics") || (viewModel.isDemo && !args.contains("--open-quick-panel") && !args.contains("--open-settings")) {
-            presentHostedWindow(
-                .analytics,
-                size: NSSize(width: 1020, height: 740),
-                rootView: AnalyticsWindowView(
-                    viewModel: viewModel,
-                    onOpenSettings: { [weak self] in self?.presentSettingsHostedWindow(viewModel: viewModel) }
-                )
-            )
+        if viewModel.isDemo && args.contains("--open-quick-panel") {
+            NSApp.activate(ignoringOtherApps: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                MonitorMenu.button(selected: false)?.performClick(nil)
+            }
+            return
+        }
+        if args.contains("--open-analytics") || (viewModel.isDemo && !args.contains("--open-settings")) {
+            presentAnalytics(viewModel)
         }
         if args.contains("--open-settings") {
             presentSettingsHostedWindow(viewModel: viewModel)
@@ -131,16 +130,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 size: NSSize(width: 356, height: 650),
                 rootView: QuickPanelView(
                     viewModel: viewModel,
+                    standalone: true,
                     onOpenAnalytics: { [weak self] preset in
                         if let preset { viewModel.selectPreset(preset) }
-                        self?.presentHostedWindow(
-                            .analytics,
-                            size: NSSize(width: 1020, height: 740),
-                            rootView: AnalyticsWindowView(
-                                viewModel: viewModel,
-                                onOpenSettings: { [weak self] in self?.presentSettingsHostedWindow(viewModel: viewModel) }
-                            )
-                        )
+                        self?.presentAnalytics(viewModel)
                     },
                     onOpenSettings: { [weak self] in self?.presentSettingsHostedWindow(viewModel: viewModel) },
                     onQuit: {
@@ -156,7 +149,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Self.sharedViewModel?.stop()
     }
 
-    private func presentSettingsHostedWindow(viewModel: MonitorViewModel) {
+    func presentAnalytics(_ viewModel: MonitorViewModel) {
+        presentHostedWindow(
+            .analytics,
+            size: NSSize(width: 1020, height: 740),
+            rootView: AnalyticsWindowView(
+                viewModel: viewModel,
+                onOpenSettings: { [weak self] in self?.presentSettingsHostedWindow(viewModel: viewModel) }
+            )
+        )
+    }
+
+    func presentSettingsHostedWindow(viewModel: MonitorViewModel) {
         presentHostedWindow(
             .settings,
             size: SettingsView.windowSize,

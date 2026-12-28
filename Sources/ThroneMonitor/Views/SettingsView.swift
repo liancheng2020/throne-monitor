@@ -4,12 +4,21 @@ import UniformTypeIdentifiers
 import ThroneMonitorCore
 
 struct SettingsView: View {
-    static let windowSize = CGSize(width: 560, height: 540)
+    static let windowSize = CGSize(width: 560, height: 580)
     private enum Tab { case general, database }
     @State private var selectedTab: Tab = .general
     @Bindable var viewModel: MonitorViewModel
     @Bindable var settings: AppSettings
     @State private var draftPath: String = ""
+    private var hasDraft: Bool { draftPath.trimmingCharacters(in: .whitespacesAndNewlines) != settings.databasePath }
+    private var canCheck: Bool {
+        !viewModel.isTestingConnection && !draftPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func editPath(_ path: String) {
+        viewModel.discardCandidate()
+        draftPath = path
+    }
 
     init(viewModel: MonitorViewModel) {
         self.viewModel = viewModel
@@ -37,14 +46,31 @@ struct SettingsView: View {
             case .general: generalAndDisplayTab
             case .database: databaseTab
             }
+            Divider()
+            HStack {
+                Text("Throne Monitor")
+                if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                    Text("v\(version)")
+                }
+                Spacer()
+                if let url = URL(string: "https://github.com/liancheng2020/throne-monitor") {
+                    Link(destination: url) { Label("GitHub", systemImage: "arrow.up.right") }
+                }
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(TrafficTheme.secondaryInk)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
         }
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
         .background(TrafficTheme.panelBackground)
-        .onAppear {
+        .task {
             draftPath = settings.databasePath
-            Task {
-                await viewModel.testDatabaseConnection()
-            }
+            viewModel.refreshLaunchAtLogin()
+            await viewModel.testDatabaseConnection()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            viewModel.refreshLaunchAtLogin()
         }
     }
 
@@ -54,10 +80,10 @@ struct SettingsView: View {
         Form {
             Section("启动与系统") {
                 Toggle("登录时启动 Throne Monitor", isOn: Binding(
-                    get: { settings.launchAtLogin },
+                    get: { viewModel.launchAtLoginStatus == .enabled },
                     set: { viewModel.updateLaunchAtLogin($0) }
                 ))
-                .disabled(viewModel.isDemo)
+                .disabled(loginToggleUnavailable)
                 HStack {
                     Text("登录项状态")
                         .foregroundStyle(TrafficTheme.secondaryInk)
@@ -82,7 +108,10 @@ struct SettingsView: View {
                     Text("当前预览")
                         .foregroundStyle(TrafficTheme.secondaryInk)
                     Spacer()
-                    Text(viewModel.menuBarLabelText)
+                    HStack(spacing: 4) {
+                        Image(nsImage: MonitorBrand.menuIcon)
+                        Text(viewModel.menuBarLabelText)
+                    }
                         .font(.system(size: 11.5, weight: .medium))
                         .monospacedDigit()
                         .padding(.horizontal, 8)
@@ -120,6 +149,11 @@ struct SettingsView: View {
         .tint(TrafficTheme.downloadLine)
     }
 
+    private var loginToggleUnavailable: Bool {
+        if case .unavailable = viewModel.launchAtLoginStatus { return true }
+        return viewModel.launchAtLoginStatus == .requiresApproval
+    }
+
     // MARK: - Database Tab
 
     private var databaseTab: some View {
@@ -143,11 +177,11 @@ struct SettingsView: View {
     private var databasePathSection: some View {
         Section("Throne 统计数据库路径") {
             VStack(alignment: .leading, spacing: 8) {
-                TextField("数据库路径", text: $draftPath)
+                TextField("数据库路径", text: Binding(get: { draftPath }, set: editPath))
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 11.5, design: .monospaced))
                     .onSubmit {
-                        viewModel.applyDatabasePath(draftPath)
+                        if canCheck && hasDraft { viewModel.applyDatabasePath(draftPath) }
                     }
 
                 HStack(spacing: 8) {
@@ -157,20 +191,14 @@ struct SettingsView: View {
                     Button("应用路径") {
                         viewModel.applyDatabasePath(draftPath)
                     }
-                    .disabled(draftPath == settings.databasePath)
+                    .disabled(!canCheck || !hasDraft)
                     Button("恢复默认") {
-                        settings.resetDatabasePathToDefault()
-                        draftPath = settings.databasePath
-                        viewModel.applyDatabasePath(draftPath)
+                        editPath(ThroneStatsRepository.defaultDatabasePath)
                     }
                     Spacer()
                     Button {
                         Task {
-                            if draftPath != settings.databasePath {
-                                viewModel.applyDatabasePath(draftPath)
-                            } else {
-                                await viewModel.testDatabaseConnection()
-                            }
+                            await viewModel.testDatabaseConnection(candidate: hasDraft ? draftPath : nil)
                         }
                     } label: {
                         if viewModel.isTestingConnection {
@@ -180,15 +208,26 @@ struct SettingsView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(!canCheck)
                     .tint(TrafficTheme.action)
                 }
                 .controlSize(.small)
+                if hasDraft {
+                    if let result = viewModel.candidateHealth {
+                        Text("候选路径：\(result.shortLabel) · \(result.isConnected ? "尚未应用" : result.detailMessage)")
+                            .font(.caption)
+                            .foregroundStyle(result.isConnected ? TrafficTheme.connected : Color.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("尚未应用，仍使用原数据源").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }
 
     private var connectionSection: some View {
-        Section("连接诊断结果") {
+        Section("当前数据源") {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: viewModel.databaseHealth.isConnected ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(viewModel.databaseHealth.isConnected ? TrafficTheme.connected : Color.orange)
@@ -248,8 +287,7 @@ struct SettingsView: View {
             panel.directoryURL = currentURL
         }
         if panel.runModal() == .OK, let selected = panel.url {
-            draftPath = selected.path
-            viewModel.applyDatabasePath(selected.path)
+            editPath(selected.path)
         }
     }
 }

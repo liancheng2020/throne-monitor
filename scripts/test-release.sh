@@ -7,8 +7,11 @@ name="ThroneMonitor-$version-universal-adhoc.dmg"
 bash scripts/release-notes.sh "v$version" >/dev/null
 grep -Fxq '## 安装' README.md
 grep -Fxq '## Install' README.en.md
+base="https://github.com/liancheng2020/throne-monitor/releases"
 for readme in README.md README.en.md; do
-    grep -Fq "/releases/download/v$version/$name)" "$readme"
+    grep -Fq "**[v$version]($base/tag/v$version)" "$readme"
+    [[ "$(grep -Fc "]($base/tag/v$version)" "$readme")" -ge 2 ]]
+    grep -Fq "]($base/download/v$version/$name)" "$readme"
     grep -Fxq "shasum -a 256 -c $name.sha256" "$readme"
 done
 tmp="$(mktemp -d)"

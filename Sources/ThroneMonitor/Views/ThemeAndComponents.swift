@@ -2,6 +2,33 @@ import SwiftUI
 import AppKit
 import ThroneMonitorCore
 
+@MainActor
+enum MonitorBrand {
+    // Match the app icon's folded M without its tile so macOS can tint the menu item.
+    static let menuIcon: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+            let mark = NSBezierPath()
+            mark.move(to: NSPoint(x: 2, y: 4.5))
+            mark.line(to: NSPoint(x: 5.5, y: 11.5))
+            mark.line(to: NSPoint(x: 9, y: 4.5))
+            mark.line(to: NSPoint(x: 12.5, y: 11.5))
+            mark.line(to: NSPoint(x: 16, y: 4.5))
+            mark.lineWidth = 3
+            mark.lineCapStyle = .round
+            mark.lineJoinStyle = .round
+            NSColor.black.setStroke()
+            mark.stroke()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+
+    // A plain SwiftPM executable has no bundled AppIcon.icns.
+    static let panelIcon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
+        .flatMap { NSImage(contentsOf: $0) } ?? menuIcon
+}
+
 enum TrafficTheme {
     static let panelBackground = adaptive(light: 0xF9F8F6, dark: 0x242422)
     static let cardBackground = adaptive(light: 0xFFFEFB, dark: 0x30302D)

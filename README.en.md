@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-**[v0.1.3](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3) · macOS 14+ · Apple Silicon / Intel**
+**[v0.1.5](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.5) · macOS 14+ · Apple Silicon / Intel**
 
 An independent, unofficial native macOS menu bar utility for Throne. View system-wide network speeds, proxy usage, per-node totals and app rankings. Data stays on this Mac; no administrator privileges or third-party service are required. The interface is currently in Simplified Chinese.
 
@@ -10,9 +10,11 @@ An independent, unofficial native macOS menu bar utility for Throne. View system
 
 ## Install
 
-1. [Download the universal DMG](https://github.com/liancheng2020/throne-monitor/releases/download/v0.1.3/ThroneMonitor-0.1.3-universal-adhoc.dmg). No Xcode required.
+1. [Download the universal DMG](https://github.com/liancheng2020/throne-monitor/releases/download/v0.1.5/ThroneMonitor-0.1.5-universal-adhoc.dmg). No Xcode required.
 2. Open the DMG, drag Throne Monitor to Applications, then eject the disk image.
 3. Launch the app from Applications to see network speeds and traffic in the menu bar.
+
+**Upgrading:** Quit the old version and replace the app. Preferences and the database path are retained. Check the version at the bottom of Settings.
 
 **Security notes**
 
@@ -23,10 +25,10 @@ An independent, unofficial native macOS menu bar utility for Throne. View system
 <details>
 <summary>Verify the download (optional, recommended before installation)</summary>
 
-The `.dmg.sha256` file is a checksum, not an installer. Download it from [Assets for the same release](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.3). Keep both files in the same folder with their original names, then run this in Terminal from that folder:
+The `.dmg.sha256` file is a checksum, not an installer. Download it from [Assets for the same release](https://github.com/liancheng2020/throne-monitor/releases/tag/v0.1.5). Keep both files in the same folder with their original names, then run this in Terminal from that folder:
 
 ```bash
-shasum -a 256 -c ThroneMonitor-0.1.3-universal-adhoc.dmg.sha256
+shasum -a 256 -c ThroneMonitor-0.1.5-universal-adhoc.dmg.sha256
 ```
 
 `OK` means the file matches the checksum. It does not verify the developer's identity.
@@ -57,7 +59,8 @@ The demo uses simulated data. It does not connect to Throne, read real traffic o
 ## Use local data
 
 - Default database: `~/Library/Preferences/Throne/config/throne_stats.db`
-- Start the app and open the menu bar panel. For another path, use **设置 -> 数据源** to select and test the database.
+- To change databases, select a file in **设置 → 数据源**, test with **检测连接**, then save with **应用路径**. A failed check or switch leaves the current configuration intact.
+- Custom ranges include both dates through today. Ranges longer than 31 days use daily charts.
 - System-wide speed remains available when no proxy traffic is present.
 
 Build from source:

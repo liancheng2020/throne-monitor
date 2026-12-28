@@ -73,6 +73,8 @@ rmdir "$mountpoint" 2>/dev/null || [[ ! -e "$mountpoint" ]]
 
 plist="$installed/Contents/Info.plist"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$version" ]]
+[[ "$(plutil -extract CFBundleVersion raw "$plist")" == "$(bash scripts/build-app.sh --build-number)" ]]
+[[ "$(plutil -extract CFBundleIdentifier raw "$plist")" == "com.local.thronemonitor" ]]
 [[ "$(plutil -extract LSMinimumSystemVersion raw "$plist")" == 14.0 ]]
 cmp LICENSE "$installed/Contents/Resources/LICENSE"
 test -s "$installed/Contents/Resources/AppIcon.icns"

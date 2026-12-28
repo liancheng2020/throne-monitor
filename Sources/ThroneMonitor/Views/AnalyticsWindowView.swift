@@ -51,6 +51,12 @@ struct AnalyticsWindowView: View {
 
     // MARK: - Top Filter Toolbar
 
+    private func applyRange() {
+        viewModel.applyCustomDateRange(start: draftStartDate, end: draftEndDate)
+        draftStartDate = viewModel.customStartDate
+        draftEndDate = viewModel.customEndDate
+    }
+
     private var toolbarSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -58,7 +64,7 @@ struct AnalyticsWindowView: View {
                     get: { viewModel.selectedPreset },
                     set: { preset in
                         if preset == .custom {
-                            viewModel.applyCustomDateRange(start: draftStartDate, end: draftEndDate)
+                            applyRange()
                         } else {
                             viewModel.selectPreset(preset)
                         }
@@ -98,18 +104,16 @@ struct AnalyticsWindowView: View {
                     Text("日期范围：")
                         .font(.system(size: 12))
                         .foregroundStyle(TrafficTheme.secondaryInk)
-                    DatePicker("开始", selection: $draftStartDate, displayedComponents: .date)
+                    DatePicker("开始", selection: $draftStartDate, in: ...viewModel.latestSelectableDay, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.compact)
                     Text("至")
                         .font(.system(size: 12))
                         .foregroundStyle(TrafficTheme.secondaryInk)
-                    DatePicker("结束", selection: $draftEndDate, displayedComponents: .date)
+                    DatePicker("结束", selection: $draftEndDate, in: ...viewModel.latestSelectableDay, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.compact)
-                    Button {
-                        viewModel.applyCustomDateRange(start: draftStartDate, end: draftEndDate)
-                    } label: {
+                    Button(action: applyRange) {
                         Text("应用范围")
                             .font(.system(size: 11.5, weight: .medium))
                             .padding(.horizontal, 9)
@@ -404,7 +408,7 @@ struct AnalyticsWindowView: View {
             }
 
             if let hovered = hoveredBucket {
-                RuleMark(x: .value("悬停", hovered.timestamp))
+                RuleMark(x: .value("悬停", granularity == .day ? dayCenter(hovered.timestamp) : hovered.timestamp))
                     .foregroundStyle(Color.secondary.opacity(0.45))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
             }
@@ -452,7 +456,7 @@ struct AnalyticsWindowView: View {
                                 hoveredBucket = nil
                                 return
                             }
-                            hoveredBucket = nearestBucket(to: date, in: series)
+                            hoveredBucket = TrafficBucketPoint.hit(at: date, in: series, granularity: granularity)
                         case .ended:
                             hoveredBucket = nil
                         }
@@ -461,19 +465,9 @@ struct AnalyticsWindowView: View {
         }
     }
 
-    private func nearestBucket(to date: Date, in series: [TrafficBucketPoint]) -> TrafficBucketPoint? {
-        guard !series.isEmpty else { return nil }
-        let target = date.timeIntervalSince1970
-        var best = series[0]
-        var bestDist = abs(best.timestamp.timeIntervalSince1970 - target)
-        for item in series.dropFirst() {
-            let d = abs(item.timestamp.timeIntervalSince1970 - target)
-            if d < bestDist {
-                best = item
-                bestDist = d
-            }
-        }
-        return best
+    private func dayCenter(_ date: Date) -> Date {
+        guard let day = Calendar.current.dateInterval(of: .day, for: date) else { return date }
+        return day.start.addingTimeInterval(day.duration / 2)
     }
 
     private func hoverTooltipCard(point: TrafficBucketPoint, granularity: ChartGranularity) -> some View {

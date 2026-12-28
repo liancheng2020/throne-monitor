@@ -5,6 +5,7 @@ import ThroneMonitorCore
 
 struct QuickPanelView: View {
     @Bindable var viewModel: MonitorViewModel
+    var standalone = false
     let onOpenAnalytics: (TimeRangePreset?) -> Void
     let onOpenSettings: () -> Void
     let onQuit: () -> Void
@@ -12,11 +13,11 @@ struct QuickPanelView: View {
     @FocusState private var panelFocused: Bool
     @State private var isRefreshHovered = false
     @State private var isQuitHovered = false
+    @State private var contentHeight: CGFloat = 480
+    @State private var visibleHeight: CGFloat = 720
 
-    var body: some View {
+    private var statistics: some View {
         VStack(alignment: .leading, spacing: 10) {
-            headerSection
-
             if !viewModel.isDemo && !viewModel.throneStatus.isRunning {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle.fill")
@@ -52,7 +53,19 @@ struct QuickPanelView: View {
             Divider().opacity(0.55)
 
             topAppsSection
+        }
+    }
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            headerSection
+            ScrollView {
+                statistics
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            // Reserve room for the header, footer, padding and screen edges.
+            .frame(height: min(ceil(contentHeight), max(100, visibleHeight - 140)))
             Divider().opacity(0.55)
 
             footerSection
@@ -61,28 +74,51 @@ struct QuickPanelView: View {
         .frame(width: 356)
         .foregroundStyle(TrafficTheme.ink)
         .tint(TrafficTheme.downloadText)
-        .background(TrafficTheme.panelBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .background(QuickPanelHost(reference: panel))
+        // Let MenuBarExtra clip the entire surface to the system window's corners.
+        .background(TrafficTheme.panelBackground)
+        .background(QuickPanelHost(reference: panel, isDemo: viewModel.isDemo))
         .focusable()
         .focusEffectDisabled()
         .focused($panelFocused)
-        .onExitCommand { panel.dismiss() }
+        .onExitCommand { dismissPanel() }
         .onAppear {
+            updateVisibleHeight()
             panelFocused = true
             viewModel.setQuickPanelVisible(true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification)) { event in
+            if let window = event.object as? NSWindow, window === panel.window { updateVisibleHeight() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            updateVisibleHeight()
         }
         .onDisappear {
             viewModel.setQuickPanelVisible(false)
         }
     }
 
+    private func updateVisibleHeight() {
+        let pointer = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(pointer) } ?? panel.window?.screen ?? NSScreen.main
+        if let screen { visibleHeight = screen.visibleFrame.height }
+    }
+
+    private func dismissPanel() {
+        // Closing the window alone can leave MenuBarExtra selected until the next click.
+        if !standalone, let button = MonitorMenu.button(selected: true) {
+            button.performClick(nil)
+        } else {
+            panel.window?.close()
+        }
+    }
+
     private func openSettings() {
-        panel.dismiss()
+        dismissPanel()
         onOpenSettings()
     }
 
     private func openAnalytics(_ preset: TimeRangePreset?) {
-        panel.dismiss()
+        dismissPanel()
         onOpenAnalytics(preset)
     }
 
@@ -92,9 +128,11 @@ struct QuickPanelView: View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(TrafficTheme.downloadLine)
+                    Image(nsImage: MonitorBrand.panelIcon)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 22, height: 22)
+                        .accessibilityHidden(true)
                     Text("Throne Monitor")
                         .font(.system(size: 13.5, weight: .semibold))
                 }
@@ -147,7 +185,7 @@ struct QuickPanelView: View {
                     .foregroundStyle(TrafficTheme.secondaryInk)
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 speedReadout(
                     symbol: "arrow.up",
                     label: "上传",
@@ -259,20 +297,15 @@ struct QuickPanelView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(TrafficTheme.cardBackground)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(TrafficTheme.subtleBorder, lineWidth: 0.5)
-        )
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(PanelCard())
     }
 
     private var realtimeSparkline: some View {
         let points = Array(viewModel.speedHistory.enumerated())
         return Group {
             if points.count >= 2 {
+                let peak = points.reduce(1.0) { max($0, $1.element.uploadBytesPerSec, $1.element.downloadBytesPerSec) }
                 Chart {
                     ForEach(points, id: \.offset) { idx, sample in
                         AreaMark(
@@ -305,17 +338,9 @@ struct QuickPanelView: View {
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
                 .chartLegend(.hidden)
-                .frame(height: 44)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(TrafficTheme.cardBackground)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(TrafficTheme.subtleBorder, lineWidth: 0.5)
-                )
+                .chartXScale(domain: 0...(points.count - 1), range: .plotDimension(padding: 0))
+                .chartYScale(domain: 0...peak, range: .plotDimension(padding: 0))
+                .padding(.top, 3)
             } else {
                 HStack {
                     Spacer()
@@ -324,13 +349,10 @@ struct QuickPanelView: View {
                         .foregroundStyle(TrafficTheme.secondaryInk)
                     Spacer()
                 }
-                .frame(height: 44)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(TrafficTheme.cardBackground)
-                )
             }
         }
+        .frame(height: 50)
+        .modifier(PanelCard())
     }
 
     // MARK: - Proxy Summary (2x2 Grid)
@@ -397,14 +419,7 @@ struct QuickPanelView: View {
             }
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(TrafficTheme.cardBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .strokeBorder(TrafficTheme.subtleBorder, lineWidth: 0.5)
-            )
+            .modifier(PanelCard())
         }
         .buttonStyle(.plain)
     }
@@ -520,36 +535,63 @@ struct QuickPanelView: View {
     }
 }
 
+private struct PanelCard: ViewModifier {
+    @Environment(\.pixelLength) private var pixelLength
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        content
+            .background(TrafficTheme.cardBackground)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(TrafficTheme.subtleBorder, lineWidth: pixelLength))
+    }
+}
+
+// There is one status item, with a separate button on each display.
+@MainActor
+enum MonitorMenu {
+    static func button(selected: Bool) -> NSStatusBarButton? {
+        func find(in view: NSView) -> NSStatusBarButton? {
+            if let button = view as? NSStatusBarButton { return button }
+            for child in view.subviews {
+                if let button = find(in: child) { return button }
+            }
+            return nil
+        }
+        for window in NSApp.windows where window.isVisible && window.frame.height <= NSStatusBar.system.thickness + 12 {
+            if let view = window.contentView, let button = find(in: view),
+               (button.state == .on) == selected { return button }
+        }
+        return nil
+    }
+}
+
 // Resolve the panel from its own view, never from NSApp.keyWindow (which may be a detail window).
 private struct QuickPanelHost: NSViewRepresentable {
     @MainActor
     final class Reference {
         weak var window: NSWindow?
 
-        func dismiss() {
-            window?.close()
-        }
     }
 
     let reference: Reference
+    let isDemo: Bool
 
     final class Anchor: NSView {
         var reference: Reference?
+        var isDemo = false
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             reference?.window = window
-            // Keep the standard title bar and background of the standalone demo window.
-            guard let window, !window.styleMask.contains(.titled) else { return }
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            window.hasShadow = true
+            if isDemo { window?.title = "Throne Monitor 快捷面板 · 演示数据" }
         }
     }
 
     func makeNSView(context: Context) -> Anchor {
         let anchor = Anchor()
         anchor.reference = reference
+        anchor.isDemo = isDemo
         return anchor
     }
 

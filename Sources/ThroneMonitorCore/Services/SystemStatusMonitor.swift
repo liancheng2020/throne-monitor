@@ -108,19 +108,25 @@ public final class AppIconResolver {
     public static let shared = AppIconResolver()
 
     private let cache = NSCache<NSString, NSImage>()
+    private let misses = NSCache<NSString, NSDate>()
 
     private init() {
         cache.countLimit = 200
+        misses.countLimit = 200
     }
 
     public func icon(forProcessName processName: String, lastPath: String?) -> NSImage? {
-        let key = (lastPath ?? processName) as NSString
+        guard let lastPath, !lastPath.isEmpty else { return nil }
+        let key = lastPath as NSString
         if let cached = cache.object(forKey: key) {
             return cached
         }
-        guard let lastPath, !lastPath.isEmpty else { return nil }
+        if let until = misses.object(forKey: key), until.timeIntervalSinceNow > 0 { return nil }
         let targetPath = Self.extractAppBundlePath(from: lastPath) ?? lastPath
-        guard FileManager.default.fileExists(atPath: targetPath) else { return nil }
+        guard FileManager.default.fileExists(atPath: targetPath) else {
+            misses.setObject(NSDate(timeIntervalSinceNow: 30), forKey: key)
+            return nil
+        }
         let image = NSWorkspace.shared.icon(forFile: targetPath)
         image.size = NSSize(width: 20, height: 20)
         cache.setObject(image, forKey: key)

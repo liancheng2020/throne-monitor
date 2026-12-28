@@ -82,6 +82,7 @@ public final class MonitorViewModel {
     public private(set) var launchAtLoginStatus: LaunchAtLoginStatus = .disabled
     public private(set) var launchAtLoginError: String?
     public private(set) var isTestingConnection: Bool = false
+    public private(set) var candidateHealth: DatabaseHealth?
     public private(set) var lastConnectionTestAt: Date?
 
     // MARK: - Lifecycle, Visibility, Fingerprints & Request Versioning
@@ -95,8 +96,7 @@ public final class MonitorViewModel {
     @ObservationIgnored private var statsLoopTask: Task<Void, Never>?
     @ObservationIgnored private var summaryLoadTask: Task<Void, Never>?
     @ObservationIgnored private var analyticsDebounceTask: Task<Void, Never>?
-    @ObservationIgnored private var todayLoadTask: Task<Void, Never>?
-    @ObservationIgnored private var connectionTestTask: Task<Void, Never>?
+    @ObservationIgnored private var statusTask: Task<Void, Never>?
     @ObservationIgnored private var pathSwitchTask: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var lastObservedDay: Date
@@ -142,10 +142,7 @@ public final class MonitorViewModel {
             launchAtLoginStatus = .unavailable("演示模式")
             return
         }
-        self.launchAtLoginStatus = LaunchAtLoginService.currentStatus()
-        if case .enabled = launchAtLoginStatus {
-            settings.launchAtLogin = true
-        }
+        refreshLaunchAtLogin()
         setupSystemNotifications()
     }
 
@@ -200,6 +197,8 @@ public final class MonitorViewModel {
         speedLoopTask = nil
         statsLoopTask?.cancel()
         statsLoopTask = nil
+        statusTask?.cancel()
+        statusTask = nil
         cancelAllDatabaseTasks()
         for token in observers {
             NotificationCenter.default.removeObserver(token)
@@ -314,10 +313,9 @@ public final class MonitorViewModel {
 
     public func applyCustomDateRange(start: Date, end: Date) {
         hasRequestedAnalytics = true
-        let s = calendar.startOfDay(for: min(start, end))
-        let e = calendar.startOfDay(for: max(start, end))
-        customStartDate = s
-        customEndDate = e
+        let today = latestSelectableDay
+        customStartDate = min(today, calendar.startOfDay(for: min(start, end)))
+        customEndDate = min(today, calendar.startOfDay(for: max(start, end)))
         selectedPreset = .custom
         selectedGranularity = currentWindow.recommendedGranularity
         analyticsReport = nil
@@ -461,58 +459,91 @@ public final class MonitorViewModel {
         scheduleSummaryRefresh(includeAnalytics: isAnalyticsWindowVisible || hasRequestedAnalytics)
     }
 
-    public func applyDatabasePath(_ newPath: String) {
-        guard !isDemo else { return }
-        settings.databasePath = newPath
-        let targetPath = activeDatabasePath
-
-        // Bump data source generation and cancel all in-flight tasks bound to the previous path.
-        dataSourceGeneration &+= 1
-        let gen = dataSourceGeneration
-        cancelAllDatabaseTasks()
-        clearStaleData(for: .unavailable(detail: "正在切换数据源…"))
-        isLoadingQuickSummary = true
-        isTestingConnection = true
-
-        pathSwitchTask = Task { [weak self] in
-            guard let self else { return }
-            await self.repository.updateDatabasePath(targetPath)
-            guard !Task.isCancelled,
-                  gen == self.dataSourceGeneration,
-                  targetPath == self.activeDatabasePath else {
-                return
-            }
-            let health = await self.performConnectionTest(expectedGeneration: gen, expectedPath: targetPath)
-            guard !Task.isCancelled,
-                  gen == self.dataSourceGeneration,
-                  targetPath == self.activeDatabasePath else {
-                return
-            }
-            if health.isConnected {
-                await self.performSummaryRefresh(
-                    expectedGeneration: gen,
-                    expectedPath: targetPath,
-                    includeAnalytics: self.isAnalyticsWindowVisible || self.hasRequestedAnalytics
-                )
-            } else {
-                self.isLoadingQuickSummary = false
-                self.isLoadingAnalytics = false
-            }
-        }
+    public func discardCandidate() {
+        connectionTestSeq &+= 1
+        pathSwitchTask?.cancel()
+        pathSwitchTask = nil
+        isTestingConnection = false
+        candidateHealth = nil
     }
 
-    public func testDatabaseConnection() async {
-        let gen = dataSourceGeneration
-        let targetPath = activeDatabasePath
-        let wasDisconnected = !databaseHealth.isConnected
-        let health = await performConnectionTest(expectedGeneration: gen, expectedPath: targetPath)
-        guard gen == dataSourceGeneration, targetPath == activeDatabasePath else { return }
-        if health.isConnected && (wasDisconnected || quickSummary?.sourcePath != targetPath) {
+    @discardableResult
+    public func applyDatabasePath(_ newPath: String) -> Task<Void, Never>? {
+        guard !isDemo else { return nil }
+        discardCandidate()
+        let path = newPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !path.isEmpty else { return nil }
+        let seq = connectionTestSeq
+        let target = ThroneStatsRepository.normalizePath(path)
+        isTestingConnection = true
+        let task = Task { [weak self] in
+            guard let self, seq == self.connectionTestSeq else { return }
+            guard !Task.isCancelled else {
+                self.isTestingConnection = false
+                return
+            }
+            // Exercise the actual summary queries before committing a new data source.
+            let fingerprint = DatabaseFileFingerprint.capture(for: target)
+            self.diagnostics.summaryQueryCount += 1
+            let summary: QuickPanelSummary
+            do {
+                summary = try await self.repository.fetchQuickSummary(
+                    now: self.nowProvider(), calendar: self.calendar, databasePath: target
+                )
+            } catch {
+                guard seq == self.connectionTestSeq else { return }
+                self.candidateHealth = (error as? RepositoryError)?.asDatabaseHealth
+                    ?? .unavailable(detail: error.localizedDescription)
+                self.isTestingConnection = false
+                return
+            }
+            guard seq == self.connectionTestSeq else { return }
+            self.isTestingConnection = false
+            guard !Task.isCancelled else { return }
+            self.dataSourceGeneration &+= 1
+            self.pathSwitchTask = nil
+            self.cancelAllDatabaseTasks()
+            self.settings.databasePath = path
+            self.analyticsReport = nil
+            self.lastAnalyticsFingerprint = nil
+            self.acceptSummary(summary, fingerprint: fingerprint)
+            self.lastConnectionTestAt = self.nowProvider()
+            if self.isAnalyticsWindowVisible || self.hasRequestedAnalytics {
+                self.reloadAnalytics()
+            }
+            await self.repository.updateDatabasePath(target)
+        }
+        pathSwitchTask = task
+        return task
+    }
+
+    public func testDatabaseConnection(candidate: String? = nil) async {
+        guard !isDemo || candidate == nil else { return }
+        discardCandidate()
+        let seq = connectionTestSeq
+        let target = candidate ?? activeDatabasePath
+        guard !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        isTestingConnection = true
+        let health = await repository.checkHealth(databasePath: target)
+        guard seq == connectionTestSeq else { return }
+        isTestingConnection = false
+        guard !Task.isCancelled else { return }
+        if candidate != nil {
+            candidateHealth = health
+            return
+        }
+        lastConnectionTestAt = nowProvider()
+        if !health.isConnected {
+            clearStaleData(for: health)
+        } else if !databaseHealth.isConnected || quickSummary?.sourcePath != target {
             await performSummaryRefresh(
-                expectedGeneration: gen,
-                expectedPath: targetPath,
+                expectedGeneration: dataSourceGeneration,
+                expectedPath: target,
                 includeAnalytics: isAnalyticsWindowVisible || hasRequestedAnalytics
             )
+        } else {
+            databaseHealth = health
+            lastErrorMessage = nil
         }
     }
 
@@ -607,26 +638,30 @@ public final class MonitorViewModel {
         }
     }
 
+    public var latestSelectableDay: Date { calendar.startOfDay(for: nowProvider()) }
+
+    public func refreshLaunchAtLogin() {
+        guard !isDemo else { return }
+        syncLoginStatus(LaunchAtLoginService.currentStatus())
+    }
+
+    func syncLoginStatus(_ status: LaunchAtLoginStatus) {
+        launchAtLoginStatus = status
+        if case .unavailable = status { return }
+        let enabled = status == .enabled
+        if settings.launchAtLogin != enabled { settings.launchAtLogin = enabled }
+    }
+
     public func updateLaunchAtLogin(_ enabled: Bool) {
         guard !isDemo else { return }
         launchAtLoginError = nil
         let result = LaunchAtLoginService.setEnabled(enabled)
         switch result {
         case .success(let status):
-            launchAtLoginStatus = status
-            if case .enabled = status {
-                settings.launchAtLogin = true
-            } else if case .disabled = status {
-                settings.launchAtLogin = false
-            } else if case .requiresApproval = status {
-                settings.launchAtLogin = enabled
-            } else {
-                settings.launchAtLogin = false
-            }
+            syncLoginStatus(status)
         case .failure(let error):
             launchAtLoginError = error.localizedDescription
-            launchAtLoginStatus = LaunchAtLoginService.currentStatus()
-            settings.launchAtLogin = (launchAtLoginStatus == .enabled)
+            refreshLaunchAtLogin()
         }
     }
 
@@ -663,15 +698,9 @@ public final class MonitorViewModel {
         summaryLoadTask = nil
         analyticsDebounceTask?.cancel()
         analyticsDebounceTask = nil
-        todayLoadTask?.cancel()
-        todayLoadTask = nil
-        connectionTestTask?.cancel()
-        connectionTestTask = nil
-        pathSwitchTask?.cancel()
-        pathSwitchTask = nil
+        discardCandidate()
         isLoadingQuickSummary = false
         isLoadingAnalytics = false
-        isTestingConnection = false
     }
 
     private func scheduleSummaryRefresh(includeAnalytics: Bool, silent: Bool = false) {
@@ -688,34 +717,15 @@ public final class MonitorViewModel {
         }
     }
 
-    @discardableResult
-    private func performConnectionTest(expectedGeneration gen: UInt64, expectedPath targetPath: String) async -> DatabaseHealth {
-        connectionTestSeq &+= 1
-        let seq = connectionTestSeq
-        isTestingConnection = true
-
-        await repository.updateDatabasePath(targetPath)
-        let health = await repository.checkHealth(databasePath: targetPath)
-
-        guard gen == dataSourceGeneration,
-              seq == connectionTestSeq,
-              targetPath == activeDatabasePath else {
-            return databaseHealth
-        }
-
-        if health.isConnected {
-            if databaseHealth != health {
-                databaseHealth = health
-            }
-            if lastErrorMessage != nil {
-                lastErrorMessage = nil
-            }
-        } else {
-            clearStaleData(for: health)
-        }
-        lastConnectionTestAt = nowProvider()
-        isTestingConnection = false
-        return health
+    private func acceptSummary(_ summary: QuickPanelSummary, fingerprint: DatabaseFileFingerprint?) {
+        lastSummaryFingerprint = fingerprint
+        lastTodayFingerprint = fingerprint
+        if quickSummary != summary { quickSummary = summary }
+        if todayTotals != summary.today { todayTotals = summary.today }
+        let health = DatabaseHealth.connected(summary.coverage)
+        if databaseHealth != health { databaseHealth = health }
+        if lastErrorMessage != nil { lastErrorMessage = nil }
+        if isLoadingQuickSummary { isLoadingQuickSummary = false }
     }
 
     private func performSummaryRefresh(
@@ -745,24 +755,7 @@ public final class MonitorViewModel {
                   targetPath == activeDatabasePath else {
                 return
             }
-            lastSummaryFingerprint = preFingerprint
-            lastTodayFingerprint = preFingerprint
-            if quickSummary != summary {
-                quickSummary = summary
-            }
-            if todayTotals != summary.today {
-                todayTotals = summary.today
-            }
-            let newHealth = DatabaseHealth.connected(summary.coverage)
-            if databaseHealth != newHealth {
-                databaseHealth = newHealth
-            }
-            if lastErrorMessage != nil {
-                lastErrorMessage = nil
-            }
-            if isLoadingQuickSummary {
-                isLoadingQuickSummary = false
-            }
+            acceptSummary(summary, fingerprint: preFingerprint)
 
             if includeAnalytics || (wasDisconnected && (isAnalyticsWindowVisible || hasRequestedAnalytics)) {
                 reloadAnalytics(silent: silent && !wasDisconnected)
@@ -835,12 +828,13 @@ public final class MonitorViewModel {
     }
 
     private func refreshSystemStatus() {
-        guard !isDemo else { return }
-        Task.detached(priority: .utility) { [weak self] in
+        guard !isDemo, statusTask == nil else { return }
+        statusTask = Task.detached(priority: .utility) { [weak self] in
             let proxy = SystemProxyReader.readStatus()
             let throne = ThroneProcessDetector.detectStatus()
             await MainActor.run { [weak self] in
-                guard let self else { return }
+                guard let self, !Task.isCancelled else { return }
+                self.statusTask = nil
                 if self.systemProxyStatus != proxy {
                     self.systemProxyStatus = proxy
                 }
